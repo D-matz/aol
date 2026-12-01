@@ -9,6 +9,7 @@ jobs:
         with:
           otp-version: "29"
           gleam-version: "1.19.2"
+          rebar3-version: "3"
       - run: gleam run -m lustre/dev build
         working-directory: aol
       - uses: actions/checkout@v7
