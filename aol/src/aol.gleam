@@ -109,7 +109,11 @@ fn start_solving_1a(
 ) -> #(Model, effect.Effect(Message)) {
   let tick_ms = 10_000 / int.max(list.length(nums), 5)
   let model =
-    Model(..model, problem1a: Some(Problem1(from: nums, into: dict.new())))
+    Model(
+      ..model,
+      a_on_tick_index: model.a_on_tick_index + 1,
+      problem1a: Some(Problem1(from: nums, into: dict.new())),
+    )
   solve1a(model, TimerTick(tick_ms, model.a_on_tick_index))
 }
 
@@ -122,7 +126,6 @@ fn start_solving_1b(
   let model =
     Model(
       ..model,
-      answer1b: None,
       b_on_tick_index: model.b_on_tick_index + 1,
       problem1b: Some(Problem1(from: nums, into: dict.new())),
     )
