@@ -228,6 +228,16 @@ fn viz_1a(problem1a: Option(Problem1)) {
       let count_list: List(#(Int, Int)) =
         problem1a.into
         |> dict.to_list
+
+      let most_common_ids = case problem1a.from {
+        [] ->
+          count_list
+          |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
+          |> list.reverse
+          |> list.take(3)
+        _ -> []
+      }
+
       let highest_count =
         list.max(count_list, fn(a, b) { int.compare(a.1, b.1) })
       let max_y = case highest_count {
@@ -242,7 +252,12 @@ fn viz_1a(problem1a: Option(Problem1)) {
             category: int.to_string(num_count.0),
             start: 0,
             end: num_count.1,
-            attributes: [],
+            attributes: [
+              case most_common_ids |> list.contains(num_count) {
+                True -> a.style("fill", "blue")
+                False -> a.none()
+              },
+            ],
           )
         })
       chart.new(
@@ -262,6 +277,14 @@ fn viz_1b(problem1b: Option(Problem1)) {
       let count_list: List(#(Int, Int)) =
         problem1b.into
         |> dict.to_list
+
+      let least_common_ids = case problem1b.from {
+        [] ->
+          count_list
+          |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
+          |> list.take(3)
+        _ -> []
+      }
       let highest_count =
         list.max(count_list, fn(a, b) { int.compare(a.1, b.1) })
       let max_y = case highest_count {
@@ -276,7 +299,12 @@ fn viz_1b(problem1b: Option(Problem1)) {
             category: int.to_string(num_count.0),
             start: 0,
             end: num_count.1,
-            attributes: [],
+            attributes: [
+              case least_common_ids |> list.contains(num_count) {
+                True -> a.style("fill", "blue")
+                False -> a.none()
+              },
+            ],
           )
         })
       chart.new(
@@ -295,6 +323,7 @@ fn view(model: Model) {
     Error(_) -> True
   }
   h.main([], [
+    h.style([], ".blue { fill: blue; }"),
     problem(
       "Day 1",
       solve_btn(UserClickProblem1(A), "Most common IDs", disable),
