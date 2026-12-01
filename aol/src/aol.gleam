@@ -122,7 +122,6 @@ fn start_solving_1b(
   nums: List(Int),
 ) -> #(Model, effect.Effect(Message)) {
   let tick_ms = 10_000 / int.max(list.length(nums), 5)
-  echo "1b"
   let model =
     Model(
       ..model,
