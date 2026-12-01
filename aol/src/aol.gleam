@@ -1,3 +1,4 @@
+import example
 import gerbil/axis
 import gerbil/chart
 import gleam/dict.{type Dict}
@@ -9,7 +10,7 @@ import gleam/string
 import lustre
 import lustre/attribute as a
 import lustre/effect
-import lustre/element.{type Element}
+import lustre/element
 import lustre/element/html as h
 import lustre/event
 import tick
@@ -21,7 +22,8 @@ pub fn main() {
 }
 
 fn init(_) {
-  let model = Model("", Error("please provide problem input"), None, None, 1000)
+  let model =
+    Model(example.p1, Ok("paste input here"), None, None, 0, None, None, 0)
   #(model, effect.none())
 }
 
@@ -30,8 +32,11 @@ type Model {
     input: String,
     help_text: Result(String, String),
     problem1a: Option(Problem1),
+    answer1a: Option(String),
+    a_on_tick_index: Int,
     problem1b: Option(Problem1),
-    tick_millisec: Int,
+    answer1b: Option(String),
+    b_on_tick_index: Int,
   )
 }
 
@@ -41,7 +46,12 @@ type Problem1 {
 
 type Message {
   UserInputProblem1(String)
-  SolveProblem1(Part)
+  UserClickProblem1(Part)
+  SolveProblem1(part: Part, tick: TimerTick)
+}
+
+type TimerTick {
+  TimerTick(millisec: Int, index: Int)
 }
 
 type Part {
@@ -51,63 +61,151 @@ type Part {
 
 fn update(model: Model, message: Message) {
   case message {
-    UserInputProblem1(input) ->
-      case
-        input
-        |> string.trim
-        |> string.split("\n")
-        |> list.map(int.parse)
-        |> result.all
-      {
-        Ok(nums) -> {
-          let model =
-            Model(
-              ..model,
-              input:,
-              problem1a: Some(Problem1(from: nums, into: dict.new())),
-              problem1b: Some(Problem1(from: nums, into: dict.new())),
-            )
-          solve1a(model)
-        }
-        Error(_) -> {
-          let model = Model(..model, input:, help_text: Error("invalid input"))
-          #(model, effect.none())
-        }
-      }
-    SolveProblem1(A) -> solve1a(model)
-    SolveProblem1(B) -> todo
+    UserInputProblem1(input) -> {
+      let model = Model(..model, input:, answer1a: None, answer1b: None)
+      parse_input(model, start_solving_1a)
+    }
+    SolveProblem1(A, tick) -> solve1a(model, tick)
+    SolveProblem1(B, tick) -> solve1b(model, tick)
+    UserClickProblem1(A) -> parse_input(model, start_solving_1a)
+    UserClickProblem1(B) -> parse_input(model, start_solving_1b)
   }
 }
 
-fn solve1a(model: Model) {
-  case model.problem1a {
-    None -> #(model, effect.none())
-    Some(nums) -> {
-      case nums.from {
-        [] -> {
-          let num_counts =
-            nums.into
-            |> dict.to_list
-            |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
-          let help_text = case num_counts {
-            [a, b, c, ..] -> Ok("answer: " <> int.to_string(a.0 * b.0 * c.0))
-            _ -> Error("need at least 3 unique ids")
+fn parse_input(model: Model, start) {
+  case
+    model.input
+    |> string.trim
+    |> string.split("\n")
+    |> list.map(int.parse)
+    |> result.all
+  {
+    Ok(nums) -> start(model, nums)
+    Error(_) -> {
+      let model = Model(..model, help_text: Error("invalid input"))
+      #(model, effect.none())
+    }
+  }
+}
+
+fn start_solving_1a(
+  model: Model,
+  nums: List(Int),
+) -> #(Model, effect.Effect(Message)) {
+  let tick_ms = 15_000 / list.length(nums)
+  let model =
+    Model(
+      ..model,
+      answer1a: None,
+      a_on_tick_index: model.a_on_tick_index + 1,
+      problem1a: Some(Problem1(from: nums, into: dict.new())),
+    )
+  solve1a(model, TimerTick(tick_ms, model.a_on_tick_index))
+}
+
+fn start_solving_1b(
+  model: Model,
+  nums: List(Int),
+) -> #(Model, effect.Effect(Message)) {
+  let tick_ms = 15_000 / list.length(nums)
+  echo "1b"
+  let model =
+    Model(
+      ..model,
+      answer1b: None,
+      b_on_tick_index: model.b_on_tick_index + 1,
+      problem1b: Some(Problem1(from: nums, into: dict.new())),
+    )
+  solve1b(model, TimerTick(tick_ms, model.b_on_tick_index))
+}
+
+fn solve1a(model: Model, tick: TimerTick) {
+  case model.a_on_tick_index == tick.index {
+    False -> #(model, effect.none())
+    True ->
+      case model.problem1a {
+        None -> #(model, effect.none())
+        Some(nums) -> {
+          case nums.from {
+            [] -> {
+              let num_counts =
+                nums.into
+                |> dict.to_list
+                |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
+              let answer = case num_counts {
+                [a, b, c, ..] ->
+                  "answer: "
+                  <> int.to_string(a.0)
+                  <> " * "
+                  <> int.to_string(b.0)
+                  <> " * "
+                  <> int.to_string(c.0)
+                  <> " = "
+                  <> int.to_string(a.0 * b.0 * c.0)
+
+                _ -> "need at least 3 unique ids"
+              }
+              let model = Model(..model, answer1a: Some(answer))
+              #(model, effect.none())
+            }
+            [num, ..rest] -> {
+              let into = case nums.into |> dict.get(num) {
+                Ok(count) -> nums.into |> dict.insert(num, count + 1)
+                Error(_) -> nums.into |> dict.insert(num, 1)
+              }
+              let model = Model(..model, problem1a: Some(Problem1(rest, into:)))
+              let next_tick =
+                tick.delay(after: tick.millisec, run: SolveProblem1(A, tick))
+              #(model, next_tick)
+            }
           }
-          let model = Model(..model, help_text:)
-          #(model, effect.none())
-        }
-        [num, ..rest] -> {
-          let into = case nums.into |> dict.get(num) {
-            Ok(count) -> nums.into |> dict.insert(num, count + 1)
-            Error(_) -> nums.into |> dict.insert(num, 1)
-          }
-          let model = Model(..model, problem1a: Some(Problem1(rest, into:)))
-          let next_tick =
-            tick.delay(after: model.tick_millisec, run: SolveProblem1(A))
-          #(model, next_tick)
         }
       }
-    }
+  }
+}
+
+fn solve1b(model: Model, tick: TimerTick) {
+  case model.b_on_tick_index == tick.index {
+    False -> #(model, effect.none())
+    True ->
+      case model.problem1b {
+        None -> #(model, effect.none())
+        Some(nums) -> {
+          case nums.from {
+            [] -> {
+              let num_counts =
+                nums.into
+                |> dict.to_list
+                |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
+              let answer = case num_counts {
+                [a, b, c, ..] ->
+                  "answer: "
+                  <> int.to_string(a.0)
+                  <> " * "
+                  <> int.to_string(b.0)
+                  <> " * "
+                  <> int.to_string(c.0)
+                  <> " = "
+                  <> int.to_string(a.0 * b.0 * c.0)
+
+                _ -> "need at least 3 unique ids"
+              }
+              let model = Model(..model, answer1b: Some(answer))
+              #(model, effect.none())
+            }
+            [num, ..rest] -> {
+              let into = case nums.into |> dict.get(num) {
+                Ok(count) -> nums.into |> dict.insert(num, count + 1)
+                Error(_) -> nums.into |> dict.insert(num, 1)
+              }
+              let model = Model(..model, problem1b: Some(Problem1(rest, into:)))
+              let next_tick =
+                tick.delay(after: tick.millisec, run: SolveProblem1(B, tick))
+              #(model, next_tick)
+            }
+          }
+        }
+      }
   }
 }
 
@@ -136,27 +234,64 @@ fn viz_1a(problem1a: Option(Problem1)) {
   }
 }
 
+fn viz_1b(problem1b: Option(Problem1)) {
+  case problem1b {
+    None -> element.none()
+    Some(problem1b) -> {
+      let num_counts =
+        problem1b.into
+        |> dict.to_list
+        |> list.map(fn(num_count) {
+          chart.bar(
+            category: int.to_string(num_count.0),
+            start: 0,
+            end: num_count.1,
+            attributes: [],
+          )
+        })
+      chart.new(
+        x: axis.categorical() |> axis.show_labels(fn(label) { label }),
+        y: axis.int(),
+      )
+      |> chart.add(chart.vertical_bars([], num_counts))
+      |> chart.to_svg
+    }
+  }
+}
+
 fn view(model: Model) {
   let disable = case model.help_text {
-    Ok(_) -> True
-    Error(_) -> False
+    Ok(_) -> False
+    Error(_) -> True
   }
   h.main([], [
     problem(
       "Day 1",
-      solve_btn(SolveProblem1(A), "Most common IDs", disable),
-      solve_btn(SolveProblem1(A), "Least common IDs", disable),
+      solve_btn(UserClickProblem1(A), "Most common IDs", disable),
+      model.answer1a,
+      viz_1a(model.problem1a),
+      solve_btn(UserClickProblem1(B), "Least common IDs", disable),
+      model.answer1b,
+      viz_1b(model.problem1b),
       model.help_text,
       problem_input(UserInputProblem1, model.input),
-      viz_1a(model.problem1a),
     ),
   ])
 }
 
-fn problem(day, button_a, button_b, help_text, input, viz_a) {
+fn problem(
+  day,
+  button_a,
+  answer_a,
+  viz_a,
+  button_b,
+  answer_b,
+  viz_b,
+  help_text,
+  input,
+) {
   h.div([], [
     h.h3([], [h.text(day)]),
-    h.div([], [button_a, button_b]),
     h.div([], [
       case help_text {
         Ok(help_text) -> h.text(help_text)
@@ -164,22 +299,42 @@ fn problem(day, button_a, button_b, help_text, input, viz_a) {
         Error(help_text) -> h.text(help_text)
       },
     ]),
-    h.div([a.style("display", "flex")], [
+    h.div([a.style("display", "flex"), a.style("flex-wrap", "wrap")], [
       input,
-      h.div(
-        [
-          a.style("width", "600px"),
-          a.style("max-width", "80vw"),
-          a.style("padding", "10px"),
-        ],
-        [viz_a],
-      ),
+      one_problem(button_a, answer_a, viz_a),
+      one_problem(button_b, answer_b, viz_b),
     ]),
   ])
 }
 
+fn one_problem(btn, txt, viz) {
+  h.div(
+    [
+      a.style("width", "500px"),
+      a.style("padding", "10px"),
+    ],
+    [
+      h.div([], [
+        btn,
+        case txt {
+          Some(txt) -> h.span([], [h.text(txt)])
+          None -> element.none()
+        },
+      ]),
+      viz,
+    ],
+  )
+}
+
 fn problem_input(user_type, user_text) {
-  h.textarea([event.on_input(user_type), a.rows(15), a.cols(30)], user_text)
+  h.textarea(
+    [
+      event.on_input(user_type),
+      a.style("width", "100px"),
+      a.style("height", "200px"),
+    ],
+    user_text,
+  )
 }
 
 fn solve_btn(user_click, btn_text, disable) {
