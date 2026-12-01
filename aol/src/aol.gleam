@@ -62,7 +62,18 @@ type Part {
 fn update(model: Model, message: Message) {
   case message {
     UserInputProblem1(input) -> {
-      let model = Model(..model, input:, answer1a: None, answer1b: None)
+      let model =
+        Model(
+          ..model,
+          input:,
+          answer1a: None,
+          problem1a: None,
+          // adding tick index twice maybe but whatever and need to ignore old ticks
+            a_on_tick_index: model.a_on_tick_index + 1,
+          answer1b: None,
+          b_on_tick_index: model.b_on_tick_index + 1,
+          problem1b: None,
+        )
       parse_input(model, start_solving_1a)
     }
     SolveProblem1(A, tick) -> solve1a(model, tick)
@@ -77,10 +88,14 @@ fn parse_input(model: Model, start) {
     model.input
     |> string.trim
     |> string.split("\n")
+    |> list.filter(fn(s) { s != "" })
     |> list.map(int.parse)
     |> result.all
   {
-    Ok(nums) -> start(model, nums)
+    Ok(nums) -> {
+      let model = Model(..model, help_text: Ok("paste input here"))
+      start(model, nums)
+    }
     Error(_) -> {
       let model = Model(..model, help_text: Error("invalid input"))
       #(model, effect.none())
@@ -92,14 +107,9 @@ fn start_solving_1a(
   model: Model,
   nums: List(Int),
 ) -> #(Model, effect.Effect(Message)) {
-  let tick_ms = 15_000 / list.length(nums)
+  let tick_ms = 10_000 / int.max(list.length(nums), 5)
   let model =
-    Model(
-      ..model,
-      answer1a: None,
-      a_on_tick_index: model.a_on_tick_index + 1,
-      problem1a: Some(Problem1(from: nums, into: dict.new())),
-    )
+    Model(..model, problem1a: Some(Problem1(from: nums, into: dict.new())))
   solve1a(model, TimerTick(tick_ms, model.a_on_tick_index))
 }
 
@@ -107,7 +117,7 @@ fn start_solving_1b(
   model: Model,
   nums: List(Int),
 ) -> #(Model, effect.Effect(Message)) {
-  let tick_ms = 15_000 / list.length(nums)
+  let tick_ms = 10_000 / int.max(list.length(nums), 5)
   echo "1b"
   let model =
     Model(
@@ -132,6 +142,8 @@ fn solve1a(model: Model, tick: TimerTick) {
                 nums.into
                 |> dict.to_list
                 |> list.sort(fn(a, b) { int.compare(a.1, b.1) })
+                |> list.reverse
+              //only difference
               let answer = case num_counts {
                 [a, b, c, ..] ->
                   "answer: "
@@ -213,9 +225,18 @@ fn viz_1a(problem1a: Option(Problem1)) {
   case problem1a {
     None -> element.none()
     Some(problem1a) -> {
-      let num_counts =
+      let count_list: List(#(Int, Int)) =
         problem1a.into
         |> dict.to_list
+      let highest_count =
+        list.max(count_list, fn(a, b) { int.compare(a.1, b.1) })
+      let max_y = case highest_count {
+        Error(_) -> 10
+        Ok(highest_count) -> int.max(10, highest_count.1)
+      }
+
+      let num_counts =
+        count_list
         |> list.map(fn(num_count) {
           chart.bar(
             category: int.to_string(num_count.0),
@@ -226,7 +247,7 @@ fn viz_1a(problem1a: Option(Problem1)) {
         })
       chart.new(
         x: axis.categorical() |> axis.show_labels(fn(label) { label }),
-        y: axis.int(),
+        y: axis.int() |> axis.max(max_y),
       )
       |> chart.add(chart.vertical_bars([], num_counts))
       |> chart.to_svg
@@ -238,9 +259,18 @@ fn viz_1b(problem1b: Option(Problem1)) {
   case problem1b {
     None -> element.none()
     Some(problem1b) -> {
-      let num_counts =
+      let count_list: List(#(Int, Int)) =
         problem1b.into
         |> dict.to_list
+      let highest_count =
+        list.max(count_list, fn(a, b) { int.compare(a.1, b.1) })
+      let max_y = case highest_count {
+        Error(_) -> 10
+        Ok(highest_count) -> int.max(10, highest_count.1)
+      }
+
+      let num_counts =
+        count_list
         |> list.map(fn(num_count) {
           chart.bar(
             category: int.to_string(num_count.0),
@@ -251,7 +281,7 @@ fn viz_1b(problem1b: Option(Problem1)) {
         })
       chart.new(
         x: axis.categorical() |> axis.show_labels(fn(label) { label }),
-        y: axis.int(),
+        y: axis.int() |> axis.max(max_y),
       )
       |> chart.add(chart.vertical_bars([], num_counts))
       |> chart.to_svg
