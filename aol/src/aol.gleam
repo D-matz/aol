@@ -260,10 +260,25 @@ fn viz_1a(problem1a: Option(Problem1)) {
             ],
           )
         })
-      chart.new(
-        x: axis.categorical() |> axis.show_labels(fn(label) { label }),
-        y: axis.int() |> axis.max(max_y),
-      )
+      // since we dont want ticks if above a certain number of ids,
+      // dont need to keep counting whole list.length
+      // I have not benchmarked if this is faster or not,
+      // but in the spirit of christmas, I like how it looks like a hill you could sled down
+      let x_axis = case count_list {
+        []
+        | [_]
+        | [_, _]
+        | [_, _, _]
+        | [_, _, _, _]
+        | [_, _, _, _, _]
+        | [_, _, _, _, _, _]
+        | [_, _, _, _, _, _, _]
+        | [_, _, _, _, _, _, _, _]
+        | [_, _, _, _, _, _, _, _, _] ->
+          axis.categorical() |> axis.show_labels(fn(label) { label })
+        _ -> axis.categorical()
+      }
+      chart.new(x: x_axis, y: axis.int() |> axis.max(max_y))
       |> chart.add(chart.vertical_bars([], num_counts))
       |> chart.to_svg
     }
@@ -307,10 +322,21 @@ fn viz_1b(problem1b: Option(Problem1)) {
             ],
           )
         })
-      chart.new(
-        x: axis.categorical() |> axis.show_labels(fn(label) { label }),
-        y: axis.int() |> axis.max(max_y),
-      )
+      let x_axis = case count_list {
+        []
+        | [_]
+        | [_, _]
+        | [_, _, _]
+        | [_, _, _, _]
+        | [_, _, _, _, _]
+        | [_, _, _, _, _, _]
+        | [_, _, _, _, _, _, _]
+        | [_, _, _, _, _, _, _, _]
+        | [_, _, _, _, _, _, _, _, _] ->
+          axis.categorical() |> axis.show_labels(fn(label) { label })
+        _ -> axis.categorical()
+      }
+      chart.new(x: x_axis, y: axis.int() |> axis.max(max_y))
       |> chart.add(chart.vertical_bars([], num_counts))
       |> chart.to_svg
     }
