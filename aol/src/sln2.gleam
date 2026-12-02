@@ -290,10 +290,9 @@ pub fn viz(
                 h.span(
                   [
                     a.style("font-size", "1.3em"),
-                    a.style("position", "relative"),
-                    a.style("top", "-2em"),
-                    a.style("left", "2em"),
-                    a.style("margin-left", "-8em"),
+                    a.style("position", "absolute"),
+                    a.style("top", "40%"),
+                    a.style("left", "15%"),
                   ],
                   [
                     h.span(
@@ -342,7 +341,7 @@ pub fn viz(
                       a.style("font-size", "1.3em"),
                       a.style("position", "absolute"),
                       a.style("top", "40%"),
-                      a.style("left", "30%"),
+                      a.style("left", "15%"),
                     ],
                     problem_a.travel_to
                       |> list.take(3)
