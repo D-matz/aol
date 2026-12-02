@@ -342,7 +342,7 @@ pub fn viz(
                       a.style("font-size", "1.3em"),
                       a.style("position", "absolute"),
                       a.style("top", "40%"),
-                      a.style("left", "20%"),
+                      a.style("left", "30%"),
                     ],
                     problem_a.travel_to
                       |> list.take(3)

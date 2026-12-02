@@ -44,7 +44,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
 
 fn view(model: Model) {
   h.main([], [
-    sln1.view(model.s1) |> element.map(Sln1),
     sln2.view(model.s2) |> element.map(Sln2),
+    sln1.view(model.s1) |> element.map(Sln1),
   ])
 }
