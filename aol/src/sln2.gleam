@@ -45,7 +45,7 @@ pub type Letter {
 }
 
 pub fn init() {
-  Model("vbgyor", 12_345, Ok("paste input here"), None, None, 0, None, None, 0)
+  Model("groovyyoyo", 12_345, Ok("paste input here"), None, None, 0, None, None, 0)
 }
 
 pub type Model {
