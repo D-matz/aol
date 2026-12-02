@@ -284,34 +284,15 @@ pub fn viz(
       ..case problem_a.travel_to {
         [] -> [
           h.div([], [
-            h.div([], [
-              h.span([a.style("font-size", "8em")], [h.text("💭")]),
-              h.span([], [
-                h.span(
-                  [
-                    a.style("font-size", "1.3em"),
-                    a.style("position", "absolute"),
-                    a.style("top", "40%"),
-                    a.style("left", "15%"),
-                  ],
-                  [
-                    h.span(
-                      [
-                        a.style("width", "1.3em"),
-                        a.style("display", "inline-block"),
-                      ],
-                      [h.text("⚡")],
-                    ),
-                    h.span(
-                      [
-                        a.style("width", "1.3em"),
-                        a.style("display", "inline-block"),
-                      ],
-                      [h.text("🐑")],
-                    ),
-                  ],
-                ),
-              ]),
+            robot_thought([
+              h.span(
+                [a.style("width", "1.3em"), a.style("display", "inline-block")],
+                [h.text("⚡")],
+              ),
+              h.span(
+                [a.style("width", "1.3em"), a.style("display", "inline-block")],
+                [h.text("🐑")],
+              ),
             ]),
             h.div([a.style("width", "1.3em")], [h.text("🤖")]),
           ]),
@@ -333,30 +314,19 @@ pub fn viz(
               a.class("move-right"),
             ],
             [
-              h.div([], [
-                h.span([a.style("font-size", "8em")], [h.text("💭")]),
-                h.span([], [
+              robot_thought(
+                problem_a.travel_to
+                |> list.take(3)
+                |> list.map(fn(emoji) {
                   h.span(
                     [
-                      a.style("font-size", "1.3em"),
-                      a.style("position", "absolute"),
-                      a.style("top", "40%"),
-                      a.style("left", "15%"),
+                      a.style("width", "1.3em"),
+                      a.style("display", "inline-block"),
                     ],
-                    problem_a.travel_to
-                      |> list.take(3)
-                      |> list.map(fn(emoji) {
-                        h.span(
-                          [
-                            a.style("width", "1.3em"),
-                            a.style("display", "inline-block"),
-                          ],
-                          [h.text(to_color(emoji))],
-                        )
-                      }),
-                  ),
-                ]),
-              ]),
+                    [h.text(to_color(emoji))],
+                  )
+                }),
+              ),
               h.div([a.style("width", "1.3em")], [h.text("🤖")]),
             ],
           ),
@@ -380,6 +350,32 @@ pub fn viz(
       }
     ]
   })
+}
+
+fn robot_thought(contents) {
+  h.div(
+    [
+      a.style("position", "relative"),
+      a.style("display", "inline-block"),
+    ],
+    [
+      h.span(
+        [a.style("font-size", "8em")],
+        [h.text("💭")],
+      ),
+      h.span(
+        [
+          a.style("font-size", "1.3em"),
+          a.style("position", "absolute"),
+          a.style("top", "40%"),
+          a.style("left", "0%"),
+          a.style("width", "100%"),
+          a.style("text-align", "center"),
+        ],
+        contents,
+      ),
+    ],
+  )
 }
 
 pub fn view(model: Model) -> element.Element(Message) {
