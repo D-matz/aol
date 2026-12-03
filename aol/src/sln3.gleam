@@ -30,6 +30,7 @@ pub type ProblemA {
     max_y: Int,
     // just to show last square that worked in viz
     last: Option(GoodSquare),
+    canvas_size: Int,
   )
 }
 
@@ -55,6 +56,7 @@ pub type ProblemB {
     // just to show last square that worked in viz
     last_good: Option(SquareB),
     last_any: Option(SquareB),
+    canvas_size: Int,
   )
 }
 
@@ -79,6 +81,7 @@ pub fn new_problem_and_tick_a(stuff_idk) {
       max_x:,
       max_y:,
       last: None,
+      canvas_size: { int.max(max_x, max_y) * 3 } + 150,
     )),
     int.min(625_000 / { max_x * max_x * max_y * max_y }, 1000),
   )
@@ -96,6 +99,7 @@ pub fn new_problem_and_tick_b(stuff_idk) {
       max_y:,
       last_good: None,
       last_any: None,
+      canvas_size: { int.max(float.round(max_x), float.round(max_y)) * 3 } + 150,
     )),
     int.min(625_000 / float.round(max_x *. max_x *. max_y *. max_y), 1000),
   )
@@ -173,12 +177,11 @@ pub fn solve_b(problem: ProblemB) {
         False -> {
           let try_opposite_y = try_opposite.y +. 1.0
           case try_opposite_y <. problem.max_y {
-            True -> Ok(PointB(0.0, try_opposite_y))
+            True -> Ok(PointB(top_left.x, try_opposite_y))
             False -> Error(Nil)
           }
         }
       }
-      echo try_opposite
       case try_opposite {
         Error(Nil) ->
           // reached end of input size
@@ -193,34 +196,47 @@ pub fn solve_b(problem: ProblemB) {
         Ok(try_opposite) -> {
           let #(bottom_left, top_right) =
             other_two_corners(top_left, try_opposite)
-          let try_square =
-            SquareB(
-              top_left:,
-              top_right:,
-              bottom_right: try_opposite,
-              bottom_left:,
-            )
-          let problem =
-            ProblemB(
-              ..problem,
-              try_opposite: Some(try_opposite),
-              last_any: Some(try_square),
-            )
-          Error(
-            case
-              problem.trees_xy |> set.contains(try_opposite)
-              && problem.trees_xy |> set.contains(bottom_left)
-              && problem.trees_xy |> set.contains(top_right)
-            {
-              True ->
+          case top_right.y <. 0.0 {
+            // looking at this, don't need to continue as corner will only swing lower below zero
+            True ->
+              solve_b(
                 ProblemB(
                   ..problem,
-                  square_counter: problem.square_counter + 1,
-                  last_good: Some(try_square),
+                  possible_starting_trees: rest,
+                  try_opposite: None,
+                ),
+              )
+            False -> {
+              let try_square =
+                SquareB(
+                  top_left:,
+                  top_right:,
+                  bottom_right: try_opposite,
+                  bottom_left:,
                 )
-              False -> problem
-            },
-          )
+              let problem =
+                ProblemB(
+                  ..problem,
+                  try_opposite: Some(try_opposite),
+                  last_any: Some(try_square),
+                )
+              Error(
+                case
+                  problem.trees_xy |> set.contains(try_opposite)
+                  && problem.trees_xy |> set.contains(bottom_left)
+                  && problem.trees_xy |> set.contains(top_right)
+                {
+                  True ->
+                    ProblemB(
+                      ..problem,
+                      square_counter: problem.square_counter + 1,
+                      last_good: Some(try_square),
+                    )
+                  False -> problem
+                },
+              )
+            }
+          }
         }
       }
     }
@@ -293,7 +309,8 @@ fn draw_forest(problem: ProblemA) -> element.Element(a) {
             |> paint.stroke(colour.red, 5.0),
           )
       }
-      forest |> wish_they_provide_to_lustre_idc_abt_standards
+      forest
+      |> wish_they_provide_to_lustre_idc_abt_standards(problem.canvas_size)
     }
   }
 }
@@ -313,14 +330,14 @@ fn draw_square(
   paint.path(#(position(top_left.x) +. 10.0, position(top_left.y)), square)
 }
 
-fn wish_they_provide_to_lustre_idc_abt_standards(picture) {
+fn wish_they_provide_to_lustre_idc_abt_standards(picture, canvas_size) {
   // https://github.com/adelhult/paint/blob/main/demos/with_lustre/src/with_lustre.gleam
   element.element(
     "paint-canvas",
     [
       a.attribute("picture", encode.to_string(picture)),
-      a.width(500),
-      a.height(500),
+      a.width(canvas_size),
+      a.height(canvas_size),
     ],
     [],
   )
@@ -382,15 +399,20 @@ fn draw_forest_b(problem: ProblemB) -> element.Element(a) {
             |> paint.stroke(colour.red, 5.0),
           )
       }
-      forest |> wish_they_provide_to_lustre_idc_abt_standards
+      forest
+      |> wish_they_provide_to_lustre_idc_abt_standards(problem.canvas_size)
     }
   }
 }
 
 fn draw_square_b(from: SquareB, position) -> paint.Picture {
-  echo from
   let square =
-    [from.top_right, from.bottom_right, from.bottom_left, from.top_left, ]
+    [
+      from.top_right,
+      from.bottom_right,
+      from.bottom_left,
+      from.top_left,
+    ]
     |> list.map(fn(point: PointB) {
       #(position(point.x) +. 10.0, position(point.y)) |> paint.path_line
     })
@@ -480,6 +502,8 @@ pub fn parse_b(input: String) {
     [] -> Error("can't be empty")
     [first_row, ..] -> {
       let max_x = first_row |> list.length |> int.to_float
+      // idk why
+      let max_x = max_x -. 1.0
       let all_trees =
         input
         |> list.index_fold(from: Ok([]), with: fn(outer, row, colnum) {
