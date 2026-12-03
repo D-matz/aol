@@ -320,8 +320,77 @@ fn wish_they_provide_to_lustre_idc_abt_standards(picture) {
   )
 }
 
-pub fn viz_b(problem) {
-  h.text("todo")
+pub fn viz_b(problem: Option(ProblemB)) {
+  case problem {
+    None -> element.none()
+    Some(problem) -> {
+      h.div([], [
+        h.p([], [
+          h.text("squares found: " <> int.to_string(problem.square_counter)),
+        ]),
+        draw_forest_b(problem),
+      ])
+    }
+  }
+}
+
+fn draw_forest_b(problem: ProblemB) -> element.Element(a) {
+  case problem.possible_starting_trees {
+    [] -> element.none()
+    [_, ..] -> {
+      let tree_spacing =
+        15
+        - {
+          {
+            float.round(problem.max_x)
+            |> int.min(float.round(problem.max_y))
+            |> int.min(150)
+          }
+          / 11
+        }
+      let position = fn(p) { { p *. int.to_float(tree_spacing) } +. 15.0 }
+      let forest =
+        problem.trees_xy
+        |> set.to_list
+        |> list.map(fn(tree) {
+          paint.text("🌳", 13)
+          |> paint.translate_x(position(tree.x))
+          |> paint.translate_y(position(tree.y))
+        })
+        |> paint.combine
+      let forest = case problem.last_any {
+        None -> forest
+        Some(last) ->
+          forest
+          |> paint.concat(
+            draw_square_b(last, position)
+            |> paint.stroke(colour.dark_gray, 5.0),
+          )
+      }
+      let forest = case problem.last_good {
+        None -> forest
+        Some(last) ->
+          forest
+          |> paint.concat(
+            draw_square_b(last, position)
+            |> paint.stroke(colour.red, 5.0),
+          )
+      }
+      forest |> wish_they_provide_to_lustre_idc_abt_standards
+    }
+  }
+}
+
+fn draw_square_b(from: SquareB, position) -> paint.Picture {
+  let square =
+    [from.top_left, from.top_right, from.bottom_right, from.bottom_left]
+    |> list.map(fn(point: PointB) {
+      #(position(point.x) +. 10.0, position(point.y)) |> paint.path_line
+    })
+  paint.path(
+    #(position(from.top_left.x) +. 10.0, position(from.top_left.y)),
+    square,
+  )
 }
 
 pub const example =
