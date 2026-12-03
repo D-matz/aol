@@ -48,13 +48,17 @@ pub type Problem {
   )
 }
 
-pub fn parse(input: String) {
+pub fn parse_a(input: String) {
   input
   |> string.trim
   |> string.to_graphemes
   |> list.map(to_letter)
   |> result.all
   |> result.replace_error("invalid input")
+}
+
+pub fn parse_b(input: String) {
+  input |> parse_a |> result.map(rearrange_chars) |> result.flatten
 }
 
 pub fn new_problem_and_tick(input) {
