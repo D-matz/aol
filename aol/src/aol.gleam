@@ -504,8 +504,11 @@ fn problem(
   help_text,
   input,
 ) {
+  let day_id = string.replace(day, " ", "-")
   h.div([a.style("min-height", "450px")], [
-    h.h3([], [h.a([a.href(day |> string.replace(" ", "-"))], [h.text(day)])]),
+    h.h3([], [
+      h.a([a.id(day_id), a.href("#" <> day_id)], [h.text(day)]),
+    ]),
     h.div([], [
       case help_text {
         Ok(help_text) -> h.text(help_text)
