@@ -36,12 +36,16 @@ pub fn init() {
 43
 76",
     Ok("paste input here"),
-    None,
-    None,
-    0,
-    None,
-    None,
-    0,
+    StuffFor(None, None, 0),
+    StuffFor(None, None, 0),
+  )
+}
+
+pub type StuffFor(problem_model) {
+  StuffFor(
+    problem: Option(problem_model),
+    answer: Option(String),
+    on_tick_index: Int,
   )
 }
 
@@ -49,12 +53,8 @@ pub type Model {
   Model(
     input: String,
     help_text: Result(String, String),
-    problem1a: Option(Problem1),
-    answer1a: Option(String),
-    a_on_tick_index: Int,
-    problem1b: Option(Problem1),
-    answer1b: Option(String),
-    b_on_tick_index: Int,
+    part_a: StuffFor(Problem1),
+    part_b: StuffFor(Problem1),
   )
 }
 
@@ -84,13 +84,16 @@ pub fn update(model: Model, message: Message) {
         Model(
           ..model,
           input:,
-          answer1a: None,
-          problem1a: None,
-          // adding tick index twice maybe but whatever and need to ignore old ticks
-            a_on_tick_index: model.a_on_tick_index + 1,
-          answer1b: None,
-          b_on_tick_index: model.b_on_tick_index + 1,
-          problem1b: None,
+          part_a: StuffFor(
+            problem: None,
+            answer: None,
+            on_tick_index: model.part_a.on_tick_index + 1,
+          ),
+          part_b: StuffFor(
+            problem: None,
+            answer: None,
+            on_tick_index: model.part_b.on_tick_index + 1,
+          ),
         )
       parse_input(model, start_solving_1a)
     }
@@ -129,10 +132,13 @@ fn start_solving_1a(
   let model =
     Model(
       ..model,
-      a_on_tick_index: model.a_on_tick_index + 1,
-      problem1a: Some(Problem1(from: nums, into: dict.new())),
+      part_a: StuffFor(
+        on_tick_index: model.part_a.on_tick_index + 1,
+        problem: Some(Problem1(from: nums, into: dict.new())),
+        answer: None,
+      ),
     )
-  solve1a(model, TimerTick(tick_ms, model.a_on_tick_index))
+  solve1a(model, TimerTick(tick_ms, model.part_a.on_tick_index))
 }
 
 fn start_solving_1b(
@@ -143,17 +149,20 @@ fn start_solving_1b(
   let model =
     Model(
       ..model,
-      b_on_tick_index: model.b_on_tick_index + 1,
-      problem1b: Some(Problem1(from: nums, into: dict.new())),
+      part_a: StuffFor(
+        on_tick_index: model.part_a.on_tick_index + 1,
+        problem: Some(Problem1(from: nums, into: dict.new())),
+        answer: None,
+      ),
     )
-  solve1b(model, TimerTick(tick_ms, model.b_on_tick_index))
+  solve1b(model, TimerTick(tick_ms, model.part_b.on_tick_index))
 }
 
 fn solve1a(model: Model, tick: TimerTick) {
-  case model.a_on_tick_index == tick.index {
+  case model.part_a.on_tick_index == tick.index {
     False -> #(model, effect.none())
     True ->
-      case model.problem1a {
+      case model.part_a.problem {
         None -> #(model, effect.none())
         Some(nums) -> {
           case nums.from {
@@ -177,7 +186,11 @@ fn solve1a(model: Model, tick: TimerTick) {
 
                 _ -> "need at least 3 unique ids"
               }
-              let model = Model(..model, answer1a: Some(answer))
+              let model =
+                Model(
+                  ..model,
+                  part_a: StuffFor(..model.part_a, answer: Some(answer)),
+                )
               #(model, effect.none())
             }
             [num, ..rest] -> {
@@ -185,7 +198,14 @@ fn solve1a(model: Model, tick: TimerTick) {
                 Ok(count) -> nums.into |> dict.insert(num, count + 1)
                 Error(_) -> nums.into |> dict.insert(num, 1)
               }
-              let model = Model(..model, problem1a: Some(Problem1(rest, into:)))
+              let model =
+                Model(
+                  ..model,
+                  part_a: StuffFor(
+                    ..model.part_a,
+                    problem: Some(Problem1(rest, into:)),
+                  ),
+                )
               let next_tick =
                 tick.delay(after: tick.millisec, run: SolveProblem1(A, tick))
               #(model, next_tick)
@@ -197,10 +217,10 @@ fn solve1a(model: Model, tick: TimerTick) {
 }
 
 fn solve1b(model: Model, tick: TimerTick) {
-  case model.b_on_tick_index == tick.index {
+  case model.part_b.on_tick_index == tick.index {
     False -> #(model, effect.none())
     True ->
-      case model.problem1b {
+      case model.part_b.problem {
         None -> #(model, effect.none())
         Some(nums) -> {
           case nums.from {
@@ -222,7 +242,11 @@ fn solve1b(model: Model, tick: TimerTick) {
 
                 _ -> "need at least 3 unique ids"
               }
-              let model = Model(..model, answer1b: Some(answer))
+              let model =
+                Model(
+                  ..model,
+                  part_b: StuffFor(..model.part_b, answer: Some(answer)),
+                )
               #(model, effect.none())
             }
             [num, ..rest] -> {
@@ -230,7 +254,14 @@ fn solve1b(model: Model, tick: TimerTick) {
                 Ok(count) -> nums.into |> dict.insert(num, count + 1)
                 Error(_) -> nums.into |> dict.insert(num, 1)
               }
-              let model = Model(..model, problem1b: Some(Problem1(rest, into:)))
+              let model =
+                Model(
+                  ..model,
+                  part_b: StuffFor(
+                    ..model.part_b,
+                    problem: Some(Problem1(rest, into:)),
+                  ),
+                )
               let next_tick =
                 tick.delay(after: tick.millisec, run: SolveProblem1(B, tick))
               #(model, next_tick)
@@ -367,11 +398,11 @@ pub fn view(model: Model) -> element.Element(Message) {
   shared.problem(
     "Day 1",
     shared.solve_btn(UserClickProblem1(A), "Most common IDs", model.help_text),
-    model.answer1a,
-    viz_1a(model.problem1a),
+    model.part_a.answer,
+    viz_1a(model.part_a.problem),
     shared.solve_btn(UserClickProblem1(B), "Least common IDs", model.help_text),
-    model.answer1b,
-    viz_1b(model.problem1b),
+    model.part_b.answer,
+    viz_1b(model.part_b.problem),
     model.help_text,
     shared.problem_input(UserInputProblem1, model.input),
   )
