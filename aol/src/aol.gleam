@@ -71,13 +71,6 @@ pub type Part {
   B
 }
 
-fn map_day1(msg) {
-  Day1(msg)
-}
-fn map_day2(msg) {
-  Day2(msg)
-}
-
 fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
   case message {
     Day1(message) ->
@@ -89,7 +82,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
               sln1.parse,
               input,
               sln1.solve_a,
-              map_day1,
+              Day1,
               sln1.new_problem_and_tick,
             )
           let model = Model(..model, day_1:)
@@ -104,7 +97,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
                     model.day_1,
                     parsed,
                     sln1.solve_a,
-                    map_day1,
+                    Day1,
                     sln1.new_problem_and_tick,
                   )
                 B ->
@@ -112,7 +105,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
                     model.day_1,
                     parsed,
                     sln1.solve_b,
-                    map_day1,
+                    Day1,
                     sln1.new_problem_and_tick,
                   )
               }
@@ -132,8 +125,8 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
 
         SolveProblem(part:, tick:) -> {
           let #(day_1, effect) = case part {
-            A -> aol_solve_a(model.day_1, tick, sln1.solve_a, map_day1)
-            B -> aol_solve_b(model.day_1, tick, sln1.solve_b, map_day1)
+            A -> aol_solve_a(model.day_1, tick, sln1.solve_a, Day1)
+            B -> aol_solve_b(model.day_1, tick, sln1.solve_b, Day1)
           }
           let model = Model(..model, day_1:)
           #(model, effect)
@@ -148,7 +141,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
               sln2.parse,
               input,
               sln2.solve,
-              map_day2,
+              Day2,
               sln2.new_problem_and_tick,
             )
           let model = Model(..model, day_2:)
@@ -163,7 +156,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
                     model.day_2,
                     parsed,
                     sln2.solve,
-                    map_day2,
+                    Day2,
                     sln2.new_problem_and_tick,
                   )
                 B ->
@@ -171,7 +164,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
                     model.day_2,
                     parsed,
                     sln2.solve,
-                    map_day2,
+                    Day2,
                     sln2.new_problem_and_tick,
                   )
               }
@@ -190,8 +183,8 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
           }
         SolveProblem(part:, tick:) -> {
           let #(day_2, effect) = case part {
-            A -> aol_solve_a(model.day_2, tick, sln2.solve, map_day2)
-            B -> aol_solve_b(model.day_2, tick, sln2.solve, map_day2)
+            A -> aol_solve_a(model.day_2, tick, sln2.solve, Day2)
+            B -> aol_solve_b(model.day_2, tick, sln2.solve, Day2)
           }
           let model = Model(..model, day_2:)
           #(model, effect)
