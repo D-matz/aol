@@ -3,6 +3,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/set.{type Set}
 import gleam/string
+import gleam_community/colour
 import lustre/attribute as a
 import lustre/element
 import lustre/element/html as h
@@ -22,6 +23,17 @@ pub type Problem {
     try_square_size: Int,
     max_x: Int,
     max_y: Int,
+    // just to show last square that worked in viz
+    last: Option(GoodSquare),
+  )
+}
+
+pub type GoodSquare {
+  GoodSquare(
+    top_left: PointA,
+    top_right: PointA,
+    bottom_right: PointA,
+    bottom_left: PointA,
   )
 }
 
@@ -36,8 +48,9 @@ pub fn new_problem_and_tick_a(stuff_idk) {
       trees_xy:,
       max_x:,
       max_y:,
+      last: None,
     )),
-    10_000 / int.max(max_x * max_y, 5),
+    int.min(625_000 / { max_x * max_x * max_y * max_y }, 1000),
   )
 }
 
@@ -66,7 +79,7 @@ pub fn solve_a(problem: Problem) {
             ),
           )
         True -> {
-          let square_counter = case
+          let #(square_counter, last) = case
             problem.trees_xy
             |> set.contains(PointA(bottom_right.x, bottom_right.y))
             && problem.trees_xy
@@ -74,10 +87,18 @@ pub fn solve_a(problem: Problem) {
             && problem.trees_xy
             |> set.contains(PointA(bottom_right.x, top_left.y))
           {
-            True -> problem.square_counter + 1
-            False -> problem.square_counter
+            True -> #(
+              problem.square_counter + 1,
+              Some(GoodSquare(
+                top_left:,
+                top_right: PointA(bottom_right.x, top_left.y),
+                bottom_right: PointA(bottom_right.x, bottom_right.y),
+                bottom_left: PointA(top_left.x, bottom_right.y),
+              )),
+            )
+            False -> #(problem.square_counter, problem.last)
           }
-          Error(Problem(..problem, square_counter:, try_square_size:))
+          Error(Problem(..problem, square_counter:, try_square_size:, last:))
         }
       }
     }
@@ -103,27 +124,77 @@ pub fn viz_a(problem: Option(Problem)) {
 }
 
 fn draw_forest(problem: Problem) -> element.Element(a) {
-  problem.trees_xy
-  |> set.to_list
-  |> list.map(fn(tree) {
-    echo tree
-    paint.text("🌳", 10)
-    |> paint.translate_x(position(tree.x))
-    |> paint.translate_y(position(tree.y))
-  })
-  |> paint.combine
-  |> wish_they_provide_to_lustre_idc_abt_standards
+  case problem.possible_starting_trees {
+    [] -> element.none()
+    [top_left, ..] -> {
+      let tree_spacing =
+        15
+        - { { problem.max_x |> int.min(problem.max_y) |> int.min(150) } / 11 }
+      let position = fn(p) { int.to_float({ p * tree_spacing } + 15) }
+      let top_right = PointA(top_left.x + problem.try_square_size, top_left.y)
+      let bottom_right =
+        PointA(
+          top_left.x + problem.try_square_size,
+          top_left.y + problem.try_square_size,
+        )
+      let bottom_left = PointA(top_left.x, top_left.y + problem.try_square_size)
+      let square =
+        draw_square(top_left, top_right, bottom_right, bottom_left, position)
+        |> paint.stroke(colour.dark_gray, 5.0)
+      let forest =
+        problem.trees_xy
+        |> set.to_list
+        |> list.map(fn(tree) {
+          paint.text("🌳", 13)
+          |> paint.translate_x(position(tree.x))
+          |> paint.translate_y(position(tree.y))
+        })
+        |> paint.combine
+        |> paint.concat(square)
+      let forest = case problem.last {
+        None -> forest
+        Some(last) ->
+          forest
+          |> paint.concat(
+            draw_square(
+              last.top_left,
+              last.top_right,
+              last.bottom_right,
+              last.bottom_left,
+              position,
+            )
+            |> paint.stroke(colour.red, 5.0),
+          )
+      }
+      forest |> wish_they_provide_to_lustre_idc_abt_standards
+    }
+  }
 }
 
-fn position(p) {
-  int.to_float({ p * 15 } + 30)
+fn draw_square(
+  top_left: PointA,
+  top_right: PointA,
+  bottom_right: PointA,
+  bottom_left: PointA,
+  position,
+) -> paint.Picture {
+  let square =
+    [top_right, bottom_right, bottom_left, top_left]
+    |> list.map(fn(point: PointA) {
+      #(position(point.x) +. 10.0, position(point.y)) |> paint.path_line
+    })
+  paint.path(#(position(top_left.x) +. 10.0, position(top_left.y)), square)
 }
 
 fn wish_they_provide_to_lustre_idc_abt_standards(picture) {
   // https://github.com/adelhult/paint/blob/main/demos/with_lustre/src/with_lustre.gleam
   element.element(
     "paint-canvas",
-    [a.attribute("picture", encode.to_string(picture))],
+    [
+      a.attribute("picture", encode.to_string(picture)),
+      a.width(500),
+      a.height(500),
+    ],
     [],
   )
 }
