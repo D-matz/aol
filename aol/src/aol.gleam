@@ -155,7 +155,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
           let #(day_2, effect) =
             user_input_problem(
               model.day_2,
-              sln2.parse,
+              sln2.parse_a,
               input,
               sln2.solve,
               Day2,
@@ -165,42 +165,65 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
           #(model, effect)
         }
         UserClickProblem(part) ->
-          case sln2.parse(model.day_2.input) {
-            Ok(parsed) -> {
-              let #(day, effect) = case part {
-                A -> {
+          case part {
+            A ->
+              case sln2.parse_a(model.day_2.input) {
+                Ok(parsed) -> {
                   restart_animation.restart(sln2.anim_a)
-                  start_solving_a(
-                    model.day_2,
-                    parsed,
-                    sln2.solve,
-                    Day2,
-                    sln2.new_problem_and_tick,
-                  )
+                  let #(day, effect) =
+                    start_solving_a(
+                      model.day_2,
+                      parsed,
+                      sln2.solve,
+                      Day2,
+                      sln2.new_problem_and_tick,
+                    )
+
+                  let model =
+                    Model(
+                      ..model,
+                      day_2: Day(..day, help_text: Ok("paste input here")),
+                    )
+                  #(model, effect)
                 }
-                B -> {
-                  restart_animation.restart(sln2.anim_b)
-                  start_solving_b(
-                    model.day_2,
-                    parsed,
-                    sln2.solve,
-                    Day2,
-                    sln2.new_problem_and_tick,
-                  )
+                Error(err) -> {
+                  let model =
+                    Model(
+                      ..model,
+                      day_2: Day(..model.day_2, help_text: Error(err)),
+                    )
+                  #(model, effect.none())
                 }
               }
-              let model =
-                Model(
-                  ..model,
-                  day_2: Day(..day, help_text: Ok("paste input here")),
-                )
-              #(model, effect)
-            }
-            Error(err) -> {
-              let model =
-                Model(..model, day_2: Day(..model.day_2, help_text: Error(err)))
-              #(model, effect.none())
-            }
+            B ->
+              case sln2.parse_b(model.day_2.input) {
+                Ok(parsed) -> {
+                  restart_animation.restart(sln2.anim_b)
+                  let #(day, effect) =
+                    start_solving_b(
+                      model.day_2,
+                      parsed,
+                      sln2.solve,
+                      Day2,
+                      sln2.new_problem_and_tick,
+                    )
+
+                  let model =
+                    Model(
+                      ..model,
+                      day_2: Day(..day, help_text: Ok("paste input here")),
+                    )
+                  #(model, effect)
+                }
+                Error(err) -> {
+                  let model =
+                    Model(
+                      ..model,
+                      day_2: Day(..model.day_2, help_text: Error(err)),
+                    )
+                  #(model, effect.none())
+                }
+              }
           }
         SolveProblem(part:, tick:) -> {
           let #(day_2, effect) = case part {
