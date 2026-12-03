@@ -115,8 +115,8 @@ fn draw_forest(problem: Problem) -> element.Element(a) {
   |> wish_they_provide_to_lustre_idc_abt_standards
 }
 
-fn position(p){
-  int.to_float({p * 15} + 30)
+fn position(p) {
+  int.to_float({ p * 15 } + 30)
 }
 
 fn wish_they_provide_to_lustre_idc_abt_standards(picture) {
@@ -154,13 +154,13 @@ pub fn parse(input: String) {
       let max_x = list.length(first_row)
       let all_trees =
         input
-        |> list.index_fold(from: Ok([]), with: fn(outer, row, rownum) {
+        |> list.index_fold(from: Ok([]), with: fn(outer, row, colnum) {
           row
-          |> list.index_fold(from: outer, with: fn(inner, spot, colnum) {
+          |> list.index_fold(from: outer, with: fn(inner, spot, rownum) {
             case inner {
               Ok(inner) ->
                 case spot {
-                  "#" -> Ok([PointA(rownum, colnum), ..inner])
+                  "#" -> Ok([PointA(x: rownum, y: colnum), ..inner])
                   "." -> Ok(inner)
                   _ -> Error("# or . only")
                 }
@@ -176,14 +176,15 @@ pub fn parse(input: String) {
             input
             |> list.index_fold(
               from: set.new(),
-              with: fn(outer_tree_acc, row, rownum) {
+              with: fn(outer_tree_acc, row, colnum) {
                 row
                 |> list.index_fold(
                   from: outer_tree_acc,
-                  with: fn(inner_tree_acc, spot, colnum) {
+                  with: fn(inner_tree_acc, spot, rownum) {
                     case spot {
                       "#" ->
-                        inner_tree_acc |> set.insert(PointA(rownum, colnum))
+                        inner_tree_acc
+                        |> set.insert(PointA(x: rownum, y: colnum))
                       "." -> inner_tree_acc
                       _ -> panic as "idk checked list already whatever"
                     }
