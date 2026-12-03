@@ -1,9 +1,12 @@
+import gleam/string
 import gleam/option.{type Option, None, Some}
 import lustre
+import lustre/attribute as a
 import lustre/effect
+import lustre/element
 import lustre/element/html as h
+import lustre/event
 import restart_animation
-import shared
 import sln1
 import sln2
 import tick
@@ -362,16 +365,16 @@ fn aol_solve_b(
 
 fn view(model: Model) {
   h.main([], [
-    shared.problem(
+    problem(
       "Day 2",
-      shared.solve_btn(
+      solve_btn(
         Day2(UserClickProblem(A)),
         "Find travel distance",
         model.day_2.help_text,
       ),
       model.day_2.part_a.answer,
       sln2.viz_a(model.day_2.part_a.problem),
-      shared.solve_btn(
+      solve_btn(
         Day2(UserClickProblem(B)),
         "Rearrange input to find longest travel distance",
         model.day_2.help_text,
@@ -379,21 +382,18 @@ fn view(model: Model) {
       model.day_2.part_b.answer,
       sln2.viz_b(model.day_2.part_b.problem),
       model.day_2.help_text,
-      shared.problem_input(
-        fn(s) { Day2(UserInputProblem(s)) },
-        model.day_2.input,
-      ),
+      problem_input(fn(s) { Day2(UserInputProblem(s)) }, model.day_2.input),
     ),
-    shared.problem(
+    problem(
       "Day 1",
-      shared.solve_btn(
+      solve_btn(
         Day1(UserClickProblem(A)),
         "Most common IDs",
         model.day_1.help_text,
       ),
       model.day_1.part_a.answer,
       sln1.viz_1a(model.day_1.part_a.problem),
-      shared.solve_btn(
+      solve_btn(
         Day1(UserClickProblem(B)),
         "Least common IDs",
         model.day_1.help_text,
@@ -401,10 +401,80 @@ fn view(model: Model) {
       model.day_1.part_b.answer,
       sln1.viz_1b(model.day_1.part_b.problem),
       model.day_1.help_text,
-      shared.problem_input(
-        fn(s) { Day1(UserInputProblem(s)) },
-        model.day_1.input,
-      ),
+      problem_input(fn(s) { Day1(UserInputProblem(s)) }, model.day_1.input),
     ),
   ])
+}
+
+fn problem(
+  day,
+  button_a,
+  answer_a,
+  viz_a,
+  button_b,
+  answer_b,
+  viz_b,
+  help_text,
+  input,
+) {
+  h.div([a.style("min-height", "450px")], [
+    h.h3([], [h.a([a.href(day |> string.replace(" ", "-"))], [h.text(day)])]),
+    h.div([], [
+      case help_text {
+        Ok(help_text) -> h.text(help_text)
+        // might make this red later
+        Error(help_text) -> h.text(help_text)
+      },
+    ]),
+    h.div([a.style("display", "flex"), a.style("flex-wrap", "wrap")], [
+      input,
+      one_problem(button_a, answer_a, viz_a),
+      one_problem(button_b, answer_b, viz_b),
+    ]),
+  ])
+}
+
+fn one_problem(btn, txt, viz) {
+  h.div(
+    [
+      a.style("width", "500px"),
+      a.style("padding", "10px"),
+    ],
+    [
+      h.div([], [
+        btn,
+        case txt {
+          Some(txt) -> h.span([], [h.text(txt)])
+          None -> element.none()
+        },
+      ]),
+      viz,
+    ],
+  )
+}
+
+fn problem_input(user_type, user_text) {
+  h.textarea(
+    [
+      event.on_input(user_type),
+      a.style("width", "100px"),
+      a.style("height", "200px"),
+    ],
+    user_text,
+  )
+}
+
+fn solve_btn(user_click, btn_text, help_text) {
+  h.button(
+    [
+      a.disabled(case help_text {
+        Ok(_) -> False
+        Error(_) -> True
+      }),
+      a.style("padding", "5px"),
+      a.style("margin", "5px"),
+      event.on_click(user_click),
+    ],
+    [h.text(btn_text)],
+  )
 }
