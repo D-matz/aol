@@ -2,6 +2,7 @@ import gleam/option.{type Option, None, Some}
 import lustre
 import lustre/effect
 import lustre/element/html as h
+import restart_animation
 import shared
 import sln1
 import sln2
@@ -135,6 +136,9 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
     Day2(message) ->
       case message {
         UserInputProblem(input) -> {
+          // yucky day 2 specific css idk
+          restart_animation.restart(sln2.anim_a)
+          restart_animation.restart(sln2.anim_b)
           let #(day_2, effect) =
             user_input_problem(
               model.day_2,
@@ -151,7 +155,8 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
           case sln2.parse(model.day_2.input) {
             Ok(parsed) -> {
               let #(day, effect) = case part {
-                A ->
+                A -> {
+                  restart_animation.restart(sln2.anim_a)
                   start_solving_a(
                     model.day_2,
                     parsed,
@@ -159,7 +164,9 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
                     Day2,
                     sln2.new_problem_and_tick,
                   )
-                B ->
+                }
+                B -> {
+                  restart_animation.restart(sln2.anim_b)
                   start_solving_b(
                     model.day_2,
                     parsed,
@@ -167,6 +174,7 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
                     Day2,
                     sln2.new_problem_and_tick,
                   )
+                }
               }
               let model =
                 Model(
@@ -362,14 +370,14 @@ fn view(model: Model) {
         model.day_2.help_text,
       ),
       model.day_2.part_a.answer,
-      sln2.viz(model.day_2.part_a.problem, "2a"),
+      sln2.viz_a(model.day_2.part_a.problem),
       shared.solve_btn(
         Day2(UserClickProblem(B)),
         "Rearrange input to find longest travel distance",
         model.day_2.help_text,
       ),
       model.day_2.part_b.answer,
-      sln2.viz(model.day_2.part_b.problem, "2b"),
+      sln2.viz_b(model.day_2.part_b.problem),
       model.day_2.help_text,
       shared.problem_input(
         fn(s) { Day2(UserInputProblem(s)) },

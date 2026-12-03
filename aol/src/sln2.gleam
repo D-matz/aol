@@ -6,7 +6,6 @@ import gleam/result
 import gleam/string
 import lustre/attribute as a
 import lustre/element/html as h
-// import restart_animation
 
 fn to_letter(s: String) {
   case s {
@@ -59,7 +58,8 @@ pub fn parse(input: String) {
 }
 
 pub fn new_problem_and_tick(input) {
-  let tick_duration_ms = 10_000 / int.max(list.length(input), 5)
+  let tick_duration_ms = 10_000 / int.max(list.length(input) * 5, 5)
+  echo tick_duration_ms
   #(
     Some(Problem(
       travel_to: input,
@@ -100,11 +100,19 @@ pub fn solve(problem: Problem) {
   }
 }
 
-// const anim_a = "2a"
-//
-// const anim_b = "2b"
+pub const anim_a = "2a"
 
-pub fn viz(problem: Option(Problem), animation_id: String) {
+pub const anim_b = "2b"
+
+pub fn viz_a(problem) {
+  viz(problem, anim_a)
+}
+
+pub fn viz_b(problem) {
+  viz(problem, anim_b)
+}
+
+fn viz(problem: Option(Problem), animation_id: String) {
   h.div([a.style("display", "inline-block")], case problem {
     None -> []
     Some(problem) -> [
@@ -136,11 +144,11 @@ pub fn viz(problem: Option(Problem), animation_id: String) {
         _ -> [
           h.style([], "
             .move-right {
-              animation: slideLeft " <> int.to_string(
+              animation: slideRight " <> int.to_string(
             problem.tick_duration_ms * 12,
           ) <> "ms linear infinite;
             }
-            @keyframes slideLeft {
+            @keyframes slideRight {
               0% { transform: translateX(0%); }
               100% { transform: translateX(100%); }
             }
@@ -212,28 +220,6 @@ fn robot_thought(contents) {
     ],
   )
 }
-
-// pub fn view(model: Model) -> element.Element(Message) {
-//   shared.problem(
-//     "Day 2",
-//     shared.solve_btn(
-//       UserClickProblem(A),
-//       "Find travel distance",
-//       model.help_text,
-//     ),
-//     model.answer_a,
-//     viz(model.problem_a, model.tick_duration_ms, anim_a),
-//     shared.solve_btn(
-//       UserClickProblem(B),
-//       "Rearrange input to find longest travel distance",
-//       model.help_text,
-//     ),
-//     model.answer_b,
-//     viz(model.problem_b, model.tick_duration_ms, anim_b),
-//     model.help_text,
-//     shared.problem_input(UserInputProblem, model.input),
-//   )
-// }
 
 pub fn rearrange_chars(letters) {
   let letter_counts = freq(letters)
