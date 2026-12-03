@@ -1,3 +1,4 @@
+import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -14,8 +15,12 @@ pub type PointA {
   PointA(x: Int, y: Int)
 }
 
-pub type Problem {
-  Problem(
+pub type PointB {
+  PointB(x: Float, y: Float)
+}
+
+pub type ProblemA {
+  ProblemA(
     // don't actually need to do 2x int.range just to go over each tree as start xdd
     possible_starting_trees: List(PointA),
     trees_xy: Set(PointA),
@@ -37,11 +42,36 @@ pub type GoodSquare {
   )
 }
 
+pub type ProblemB {
+  ProblemB(
+    // don't actually need to do 2x int.range just to go over each tree as start xdd
+    possible_starting_trees: List(PointB),
+    trees_xy: Set(PointB),
+    square_counter: Int,
+    // for b we try all possible opposite corners below/right of start tree
+    try_opposite: Option(PointB),
+    max_x: Float,
+    max_y: Float,
+    // just to show last square that worked in viz
+    last_good: Option(SquareB),
+    last_any: Option(SquareB),
+  )
+}
+
+pub type SquareB {
+  SquareB(
+    top_left: PointB,
+    top_right: PointB,
+    bottom_right: PointB,
+    bottom_left: PointB,
+  )
+}
+
 pub fn new_problem_and_tick_a(stuff_idk) {
   // maybe parse should return a new Problem but whatever
   let #(possible_starting_trees, trees_xy, max_x, max_y) = stuff_idk
   #(
-    Some(Problem(
+    Some(ProblemA(
       possible_starting_trees:,
       try_square_size: 0,
       square_counter: 0,
@@ -55,10 +85,23 @@ pub fn new_problem_and_tick_a(stuff_idk) {
 }
 
 pub fn new_problem_and_tick_b(stuff_idk) {
-  todo
+  let #(possible_starting_trees, trees_xy, max_x, max_y) = stuff_idk
+  #(
+    Some(ProblemB(
+      possible_starting_trees:,
+      trees_xy:,
+      square_counter: 0,
+      try_opposite: None,
+      max_x:,
+      max_y:,
+      last_good: None,
+      last_any: None,
+    )),
+    int.min(625_000 / float.round(max_x *. max_x *. max_y *. max_y), 1000),
+  )
 }
 
-pub fn solve_a(problem: Problem) {
+pub fn solve_a(problem: ProblemA) {
   case problem.possible_starting_trees {
     [] -> {
       Ok("answer: " <> int.to_string(problem.square_counter) <> " tree squares")
@@ -72,7 +115,7 @@ pub fn solve_a(problem: Problem) {
           // reached end of input size
           // not going to tick again, just go to next tree and start trying from there
           solve_a(
-            Problem(
+            ProblemA(
               ..problem,
               possible_starting_trees: rest,
               try_square_size: 0,
@@ -98,24 +141,102 @@ pub fn solve_a(problem: Problem) {
             )
             False -> #(problem.square_counter, problem.last)
           }
-          Error(Problem(..problem, square_counter:, try_square_size:, last:))
+          Error(ProblemA(..problem, square_counter:, try_square_size:, last:))
         }
       }
     }
   }
 }
 
-pub fn solve_b(problem) {
-  todo
+pub fn solve_b(problem: ProblemB) {
+  case problem.possible_starting_trees {
+    [] -> {
+      Ok("answer: " <> int.to_string(problem.square_counter) <> " tree squares")
+    }
+    [top_left, ..rest] -> {
+      // when we first start trying this top left, need to start
+      // could have made this not option and looked ahead one maybe instead idk
+      let try_opposite = case problem.try_opposite {
+        Some(try_opposite) -> try_opposite
+        // pretty sure the +1 works and would get duplicate squares without it
+        // eg in this but idk
+        // #.#.#
+        // .....
+        // #.#.#
+        // .....
+        // #.#.#
+        None -> PointB(x: top_left.x, y: top_left.y +. 1.0)
+      }
+      let try_opposite_x = try_opposite.x +. 1.0
+      let try_opposite = case try_opposite.x <. problem.max_x {
+        True -> Ok(PointB(try_opposite_x, try_opposite.y))
+        False -> {
+          let try_opposite_y = try_opposite.y +. 1.0
+          case try_opposite_y <. problem.max_y {
+            True -> Ok(PointB(0.0, try_opposite_y))
+            False -> Error(Nil)
+          }
+        }
+      }
+      case try_opposite {
+        Error(Nil) ->
+          // reached end of input size
+          // not going to tick again, just go to next tree and start trying from there
+          solve_b(
+            ProblemB(
+              ..problem,
+              possible_starting_trees: rest,
+              try_opposite: None,
+            ),
+          )
+        Ok(try_opposite) -> {
+          let #(bottom_left, top_right) =
+            other_two_corners(top_left, try_opposite)
+          let try_square =
+            SquareB(
+              top_left:,
+              top_right:,
+              bottom_right: try_opposite,
+              bottom_left:,
+            )
+          Error(
+            case
+              problem.trees_xy |> set.contains(try_opposite)
+              && problem.trees_xy |> set.contains(bottom_left)
+              && problem.trees_xy |> set.contains(top_right)
+            {
+              True ->
+                ProblemB(
+                  ..problem,
+                  square_counter: problem.square_counter + 1,
+                  last_any: Some(try_square),
+                  last_good: Some(try_square),
+                )
+              False -> ProblemB(..problem, last_any: Some(try_square))
+            },
+          )
+        }
+      }
+    }
+  }
 }
 
-pub fn viz_a(problem: Option(Problem)) {
+fn other_two_corners(top_left: PointB, bottom_right: PointB) {
+  let x_diff = { bottom_right.x -. top_left.x } /. 2.0
+  let y_diff = { bottom_right.y -. top_left.y } /. 2.0
+  let center = PointB(top_left.x +. x_diff, top_left.y +. y_diff)
+  let right_upper = PointB(center.x +. y_diff, center.y -. x_diff)
+  let left_lower = PointB(center.x -. y_diff, center.y +. x_diff)
+  #(left_lower, right_upper)
+}
+
+pub fn viz_a(problem: Option(ProblemA)) {
   case problem {
     None -> element.none()
     Some(problem) -> {
       h.div([], [
         h.p([], [
-          h.text("squares found " <> int.to_string(problem.square_counter)),
+          h.text("squares found: " <> int.to_string(problem.square_counter)),
         ]),
         draw_forest(problem),
       ])
@@ -123,7 +244,7 @@ pub fn viz_a(problem: Option(Problem)) {
   }
 }
 
-fn draw_forest(problem: Problem) -> element.Element(a) {
+fn draw_forest(problem: ProblemA) -> element.Element(a) {
   case problem.possible_starting_trees {
     [] -> element.none()
     [top_left, ..] -> {
@@ -256,6 +377,73 @@ pub fn parse(input: String) {
                       "#" ->
                         inner_tree_acc
                         |> set.insert(PointA(x: rownum, y: colnum))
+                      "." -> inner_tree_acc
+                      _ -> panic as "idk checked list already whatever"
+                    }
+                  },
+                )
+              },
+            )
+          Ok(#(all_trees, trees_xy, max_x, max_y))
+        }
+      }
+    }
+  }
+}
+
+pub fn parse_b(input: String) {
+  let input =
+    input
+    |> string.trim
+    |> string.split("\n")
+    |> list.filter(fn(s) { s != "" })
+    |> list.map(string.to_graphemes)
+
+  let max_y = input |> list.length |> int.to_float
+  case input {
+    [] -> Error("can't be empty")
+    [first_row, ..] -> {
+      let max_x = first_row |> list.length |> int.to_float
+      let all_trees =
+        input
+        |> list.index_fold(from: Ok([]), with: fn(outer, row, colnum) {
+          row
+          |> list.index_fold(from: outer, with: fn(inner, spot, rownum) {
+            case inner {
+              Ok(inner) ->
+                case spot {
+                  "#" ->
+                    Ok([
+                      PointB(x: int.to_float(rownum), y: int.to_float(colnum)),
+                      ..inner
+                    ])
+                  "." -> Ok(inner)
+                  _ -> Error("# or . only")
+                }
+              Error(err) -> Error(err)
+            }
+          })
+        })
+      case all_trees {
+        Error(err) -> Error(err)
+        Ok(all_trees) -> {
+          let all_trees = list.reverse(all_trees)
+          let trees_xy =
+            input
+            |> list.index_fold(
+              from: set.new(),
+              with: fn(outer_tree_acc, row, colnum) {
+                row
+                |> list.index_fold(
+                  from: outer_tree_acc,
+                  with: fn(inner_tree_acc, spot, rownum) {
+                    case spot {
+                      "#" ->
+                        inner_tree_acc
+                        |> set.insert(PointB(
+                          x: int.to_float(rownum),
+                          y: int.to_float(colnum),
+                        ))
                       "." -> inner_tree_acc
                       _ -> panic as "idk checked list already whatever"
                     }

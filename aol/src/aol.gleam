@@ -34,7 +34,7 @@ type Model {
   Model(
     day_1: Day(sln1.Problem1, sln1.Problem1),
     day_2: Day(sln2.Problem, sln2.Problem),
-    day_3: Day(sln3.Problem, sln2.Problem),
+    day_3: Day(sln3.ProblemA, sln3.ProblemB),
   )
 }
 
@@ -227,39 +227,63 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
           #(model, effect)
         }
         UserClickProblem(part) ->
-          case sln3.parse(model.day_3.input) {
-            Ok(parsed) -> {
-              let #(day, effect) = case part {
-                A ->
-                  start_solving_a(
-                    model.day_3,
-                    parsed,
-                    sln3.solve_a,
-                    Day3,
-                    sln3.new_problem_and_tick_a,
-                  )
-                B ->
-                  start_solving_b(
-                    model.day_3,
-                    parsed,
-                    sln3.solve_b,
-                    Day3,
-                    sln3.new_problem_and_tick_b,
-                  )
+          case part {
+            A ->
+              case sln3.parse(model.day_3.input) {
+                Ok(parsed) -> {
+                  let #(day, effect) =
+                    start_solving_a(
+                      model.day_3,
+                      parsed,
+                      sln3.solve_a,
+                      Day3,
+                      sln3.new_problem_and_tick_a,
+                    )
+                  let model =
+                    Model(
+                      ..model,
+                      day_3: Day(..day, help_text: Ok("paste input here")),
+                    )
+                  #(model, effect)
+                }
+                Error(err) -> {
+                  let model =
+                    Model(
+                      ..model,
+                      day_3: Day(..model.day_3, help_text: Error(err)),
+                    )
+                  #(model, effect.none())
+                }
               }
-              let model =
-                Model(
-                  ..model,
-                  day_3: Day(..day, help_text: Ok("paste input here")),
-                )
-              #(model, effect)
-            }
-            Error(err) -> {
-              let model =
-                Model(..model, day_3: Day(..model.day_3, help_text: Error(err)))
-              #(model, effect.none())
-            }
+            B ->
+              case sln3.parse_b(model.day_3.input) {
+                Ok(parsed) -> {
+                  let #(day, effect) =
+                    start_solving_b(
+                      model.day_3,
+                      parsed,
+                      sln3.solve_b,
+                      Day3,
+                      sln3.new_problem_and_tick_b,
+                    )
+                  let model =
+                    Model(
+                      ..model,
+                      day_3: Day(..day, help_text: Ok("paste input here")),
+                    )
+                  #(model, effect)
+                }
+                Error(err) -> {
+                  let model =
+                    Model(
+                      ..model,
+                      day_3: Day(..model.day_3, help_text: Error(err)),
+                    )
+                  #(model, effect.none())
+                }
+              }
           }
+
         SolveProblem(part:, tick:) -> {
           let #(day_3, effect) = case part {
             A -> aol_solve_a(model.day_3, tick, sln3.solve_a, Day3)
