@@ -178,6 +178,7 @@ pub fn solve_b(problem: ProblemB) {
           }
         }
       }
+      echo try_opposite
       case try_opposite {
         Error(Nil) ->
           // reached end of input size
@@ -199,6 +200,12 @@ pub fn solve_b(problem: ProblemB) {
               bottom_right: try_opposite,
               bottom_left:,
             )
+          let problem =
+            ProblemB(
+              ..problem,
+              try_opposite: Some(try_opposite),
+              last_any: Some(try_square),
+            )
           Error(
             case
               problem.trees_xy |> set.contains(try_opposite)
@@ -209,10 +216,9 @@ pub fn solve_b(problem: ProblemB) {
                 ProblemB(
                   ..problem,
                   square_counter: problem.square_counter + 1,
-                  last_any: Some(try_square),
                   last_good: Some(try_square),
                 )
-              False -> ProblemB(..problem, last_any: Some(try_square))
+              False -> problem
             },
           )
         }
@@ -382,8 +388,9 @@ fn draw_forest_b(problem: ProblemB) -> element.Element(a) {
 }
 
 fn draw_square_b(from: SquareB, position) -> paint.Picture {
+  echo from
   let square =
-    [from.top_left, from.top_right, from.bottom_right, from.bottom_left]
+    [from.top_right, from.bottom_right, from.bottom_left, from.top_left, ]
     |> list.map(fn(point: PointB) {
       #(position(point.x) +. 10.0, position(point.y)) |> paint.path_line
     })
