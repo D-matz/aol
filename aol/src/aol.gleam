@@ -15,12 +15,15 @@ pub fn main() {
 }
 
 fn init(_) {
-  let model = Model(init_day(sln1.example), sln2.init())
+  let model = Model(init_day(sln1.example), init_day(sln2.example))
   #(model, effect.none())
 }
 
 type Model {
-  Model(day_1: Day(sln1.Problem1, sln1.Problem1), day_2: sln2.Model)
+  Model(
+    day_1: Day(sln1.Problem1, sln1.Problem1),
+    day_2: Day(sln2.Problem, sln2.Problem),
+  )
 }
 
 type Day(model_a, model_b) {
@@ -128,8 +131,116 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
             B -> solve1b(model, tick)
           }
       }
-    Day2(message) -> todo
+    Day2(message) ->
+      case message {
+        UserInputProblem(input) -> {
+          let day_2 =
+            Day(
+              help_text: model.day_2.help_text,
+              input:,
+              part_a: StuffFor(
+                problem: None,
+                answer: None,
+                on_tick_index: model.day_2.part_a.on_tick_index + 1,
+              ),
+              part_b: StuffFor(
+                problem: None,
+                answer: None,
+                on_tick_index: model.day_2.part_b.on_tick_index + 1,
+              ),
+            )
+          case sln2.parse(input) {
+            Ok(parsed) -> {
+              let model =
+                Model(
+                  ..model,
+                  day_2: Day(..day_2, help_text: Ok("paste input here")),
+                )
+              start_solving_2a(model, parsed)
+            }
+            Error(err) -> {
+              let model =
+                Model(..model, day_2: Day(..day_2, help_text: Error(err)))
+              #(model, effect.none())
+            }
+          }
+        }
+        UserClickProblem(part) ->
+          case sln2.parse(model.day_2.input) {
+            Ok(parsed) -> {
+              case part {
+                A -> start_solving_2a(model, parsed)
+                B -> start_solving_2b(model, parsed)
+              }
+            }
+            Error(_) -> {
+              let model =
+                Model(
+                  ..model,
+                  day_2: Day(..model.day_2, help_text: Ok("paste input here")),
+                )
+              #(model, effect.none())
+            }
+          }
+        SolveProblem(part:, tick:) ->
+          case part {
+            A -> solve2a(model, tick)
+            B -> solve2b(model, tick)
+          }
+      }
   }
+}
+
+fn start_solving_2b(
+  model: Model,
+  letters: List(sln2.Letter),
+) -> #(Model, effect.Effect(Message)) {
+  let letters = case letters {
+    [] -> Ok([])
+    _ -> sln2.rearrange_chars(letters)
+  }
+  case letters {
+    Ok(letters) -> {
+      let #(problem, tick_duration) = sln2.new_problem_and_tick(letters)
+      let day_2 =
+        Day(
+          ..model.day_2,
+          help_text: Ok("paste input here"),
+          part_b: StuffFor(
+            problem:,
+            answer: None,
+            on_tick_index: model.day_2.part_b.on_tick_index + 1,
+          ),
+        )
+      let model = Model(..model, day_2:)
+      solve2b(model, TimerTick(tick_duration, model.day_2.part_b.on_tick_index))
+    }
+    Error(err) -> {
+      // pretty sure no input could get here
+      let model =
+        Model(..model, day_2: Day(..model.day_2, help_text: Error(err)))
+      #(model, effect.none())
+    }
+  }
+}
+
+fn start_solving_2a(
+  model: Model,
+  parsed: List(sln2.Letter),
+) -> #(Model, effect.Effect(Message)) {
+  let #(problem, tick_duration) = sln2.new_problem_and_tick(parsed)
+  let day_2 =
+    Day(
+      ..model.day_2,
+      help_text: Ok("paste input here"),
+      part_a: StuffFor(
+        problem:,
+        answer: None,
+        on_tick_index: model.day_2.part_a.on_tick_index + 1,
+      ),
+    )
+  let model = Model(..model, day_2:)
+  solve2a(model, TimerTick(tick_duration, model.day_2.part_a.on_tick_index))
 }
 
 fn start_solving_1b(
@@ -165,6 +276,72 @@ fn start_solving_1a(model: Model, parsed) -> #(Model, effect.Effect(Message)) {
     )
   let model = Model(..model, day_1:)
   solve1a(model, TimerTick(tick_duration, model.day_1.part_a.on_tick_index))
+}
+
+fn solve2b(model: Model, tick: TimerTick) -> #(Model, effect.Effect(Message)) {
+  case model.day_2.part_b.on_tick_index == tick.index {
+    False -> #(model, effect.none())
+    True ->
+      case model.day_2.part_b.problem {
+        None -> #(model, effect.none())
+        Some(problem) -> {
+          case sln2.solve(problem) {
+            Ok(answer) -> {
+              let answer = Some(answer)
+              let part_b = StuffFor(..model.day_2.part_b, answer:)
+              let day_2 = Day(..model.day_2, part_b:)
+              let model = Model(..model, day_2:)
+              #(model, effect.none())
+            }
+            Error(problem) -> {
+              let problem = Some(problem)
+              let part_b = StuffFor(..model.day_2.part_b, problem:)
+              let day_2 = Day(..model.day_2, part_b:)
+              let model = Model(..model, day_2:)
+              let next_tick =
+                tick.delay(
+                  after: tick.millisec,
+                  run: Day2(SolveProblem(B, tick)),
+                )
+              #(model, next_tick)
+            }
+          }
+        }
+      }
+  }
+}
+
+fn solve2a(model: Model, tick: TimerTick) -> #(Model, effect.Effect(Message)) {
+  case model.day_2.part_a.on_tick_index == tick.index {
+    False -> #(model, effect.none())
+    True ->
+      case model.day_2.part_a.problem {
+        None -> #(model, effect.none())
+        Some(problem) -> {
+          case sln2.solve(problem) {
+            Ok(answer) -> {
+              let answer = Some(answer)
+              let part_a = StuffFor(..model.day_2.part_a, answer:)
+              let day_2 = Day(..model.day_2, part_a:)
+              let model = Model(..model, day_2:)
+              #(model, effect.none())
+            }
+            Error(problem) -> {
+              let problem = Some(problem)
+              let part_a = StuffFor(..model.day_2.part_a, problem:)
+              let day_2 = Day(..model.day_2, part_a:)
+              let model = Model(..model, day_2:)
+              let next_tick =
+                tick.delay(
+                  after: tick.millisec,
+                  run: Day2(SolveProblem(A, tick)),
+                )
+              #(model, next_tick)
+            }
+          }
+        }
+      }
+  }
 }
 
 fn solve1b(model: Model, tick: TimerTick) -> #(Model, effect.Effect(Message)) {
@@ -257,7 +434,27 @@ fn view(model: Model) {
         model.day_1.input,
       ),
     ),
-    // sln2.view(model.day_1) |> element.map(Day2),
-  // sln1.view(model.day_2) |> element.map(Day1),
+    shared.problem(
+      "Day 2",
+      shared.solve_btn(
+        Day2(UserClickProblem(A)),
+        "Find travel distance",
+        model.day_2.help_text,
+      ),
+      model.day_2.part_a.answer,
+      sln2.viz(model.day_2.part_a.problem, "2a"),
+      shared.solve_btn(
+        Day2(UserClickProblem(B)),
+        "Rearrange input to find longest travel distance",
+        model.day_2.help_text,
+      ),
+      model.day_2.part_b.answer,
+      sln2.viz(model.day_2.part_b.problem, "2b"),
+      model.day_2.help_text,
+      shared.problem_input(
+        fn(s) { Day2(UserInputProblem(s)) },
+        model.day_2.input,
+      ),
+    ),
   ])
 }

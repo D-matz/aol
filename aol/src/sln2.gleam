@@ -5,12 +5,8 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import lustre/attribute as a
-import lustre/effect
-import lustre/element
 import lustre/element/html as h
 import restart_animation
-import shared
-import tick
 
 fn to_letter(s: String) {
   case s {
@@ -44,199 +40,145 @@ pub type Letter {
   V
 }
 
-pub fn init() {
-  Model("groovyyoyo", 12_345, Ok("paste input here"), None, None, 0, None, None, 0)
-}
-
-pub type Model {
-  Model(
-    input: String,
+pub type Problem {
+  Problem(
+    travel_to: List(Letter),
+    total_distance: Int,
+    curr_letter: Letter,
     tick_duration_ms: Int,
-    // need to store just for css animation
-    help_text: Result(String, String),
-    problem_a: Option(Problem),
-    answer_a: Option(String),
-    a_on_tick_index: Int,
-    problem_b: Option(Problem),
-    answer_b: Option(String),
-    b_on_tick_index: Int,
   )
 }
 
-pub type Problem {
-  Problem(travel_to: List(Letter), total_distance: Int, curr_letter: Letter)
+pub fn parse(input: String) {
+  input
+  |> string.trim
+  |> string.to_graphemes
+  |> list.map(to_letter)
+  |> result.all
+  |> result.replace_error("invalid input")
 }
 
-pub type Message {
-  UserInputProblem(String)
-  UserClickProblem(Part)
-  SolveProblem(part: Part, tick: TimerTick)
+pub fn new_problem_and_tick(input) {
+  let tick_duration_ms = 10_000 / int.max(list.length(input), 5)
+  #(
+    Some(Problem(
+      travel_to: input,
+      total_distance: 0,
+      curr_letter: O,
+      tick_duration_ms:,
+    )),
+    tick_duration_ms,
+  )
 }
 
-pub type TimerTick {
-  TimerTick(millisec: Int, index: Int)
-}
+// fn start_solving_a(
+//   model: Model,
+//   letters: List(Letter),
+// ) -> #(Model, effect.Effect(Message)) {
+//   let tick_ms = 10_000 / int.max(list.length(letters) * 5, 5)
+//   let model =
+//     Model(
+//       ..model,
+//       tick_duration_ms: tick_ms,
+//       a_on_tick_index: model.a_on_tick_index + 1,
+//       problem_a: Some(Problem(
+//         travel_to: letters,
+//         total_distance: 0,
+//         curr_letter: O,
+//       )),
+//     )
+//   restart_animation.restart("2a")
 
-pub type Part {
-  A
-  B
-}
+//   solvea(model, TimerTick(tick_ms, model.a_on_tick_index))
+// }
 
-pub fn update(model: Model, message: Message) {
-  case message {
-    UserInputProblem(input) -> {
-      let model =
-        Model(
-          ..model,
-          input:,
-          answer_a: None,
-          problem_a: None,
-          a_on_tick_index: model.a_on_tick_index + 1,
-          answer_b: None,
-          b_on_tick_index: model.b_on_tick_index + 1,
-          problem_b: None,
-        )
-      parse_input(model, start_solving_a)
-    }
-    SolveProblem(A, tick) -> solvea(model, tick)
-    SolveProblem(B, tick) -> solveb(model, tick)
-    UserClickProblem(A) -> parse_input(model, start_solving_a)
-    UserClickProblem(B) -> parse_input(model, start_solving_b)
-  }
-}
+// fn start_solving_b(
+//   model: Model,
+//   letters: List(Letter),
+// ) -> #(Model, effect.Effect(Message)) {
+//   let tick_ms = 10_000 / int.max(list.length(letters) * 5, 5)
+//   let letters = case letters {
+//     [] -> Ok([])
+//     _ -> rearrange_chars(letters)
+//   }
+//   case letters {
+//     Ok(letters) -> {
+//       let model =
+//         Model(
+//           ..model,
+//           tick_duration_ms: tick_ms,
+//           b_on_tick_index: model.b_on_tick_index + 1,
+//           problem_b: Some(Problem(
+//             travel_to: letters,
+//             total_distance: 0,
+//             curr_letter: O,
+//           )),
+//         )
+//       restart_animation.restart("2b")
 
-fn parse_input(model: Model, start) {
-  case
-    model.input
-    |> string.trim
-    |> string.to_graphemes
-    |> list.map(to_letter)
-    |> result.all
-  {
-    Ok(nums) -> {
-      let model = Model(..model, help_text: Ok("paste input here"))
-      start(model, nums)
-    }
-    Error(_) -> {
-      let model = Model(..model, help_text: Error("invalid input"))
-      #(model, effect.none())
-    }
-  }
-}
+//       solveb(model, TimerTick(tick_ms, model.b_on_tick_index))
+//     }
+//     Error(err) -> {
+//       // pretty sure no input could get here
+//       let model = Model(..model, help_text: Error(err))
+//       #(model, effect.none())
+//     }
+//   }
+// }
 
-fn start_solving_a(
-  model: Model,
-  letters: List(Letter),
-) -> #(Model, effect.Effect(Message)) {
-  let tick_ms = 10_000 / int.max(list.length(letters) * 5, 5)
-  let model =
-    Model(
-      ..model,
-      tick_duration_ms: tick_ms,
-      a_on_tick_index: model.a_on_tick_index + 1,
-      problem_a: Some(Problem(
-        travel_to: letters,
-        total_distance: 0,
-        curr_letter: O,
-      )),
-    )
-  restart_animation.restart("2a")
-
-  solvea(model, TimerTick(tick_ms, model.a_on_tick_index))
-}
-
-fn start_solving_b(
-  model: Model,
-  letters: List(Letter),
-) -> #(Model, effect.Effect(Message)) {
-  let tick_ms = 10_000 / int.max(list.length(letters) * 5, 5)
-  let letters = case letters {
-    [] -> Ok([])
-    _ -> rearrange_chars(letters)
-  }
-  case letters {
-    Ok(letters) -> {
-      let model =
-        Model(
-          ..model,
-          tick_duration_ms: tick_ms,
-          b_on_tick_index: model.b_on_tick_index + 1,
-          problem_b: Some(Problem(
-            travel_to: letters,
-            total_distance: 0,
-            curr_letter: O,
-          )),
-        )
-      restart_animation.restart("2b")
-
-      solveb(model, TimerTick(tick_ms, model.b_on_tick_index))
-    }
-    Error(err) -> {
-      // pretty sure no input could get here
-      let model = Model(..model, help_text: Error(err))
-      #(model, effect.none())
-    }
-  }
-}
-
-fn solvea(model: Model, tick: TimerTick) {
-  case model.a_on_tick_index == tick.index {
-    False -> #(model, effect.none())
-    True ->
-      case model.problem_a {
-        None -> #(model, effect.none())
-        Some(letters) -> {
-          case actual_sln(letters) {
-            Continue(problem_a) -> {
-              let model = Model(..model, problem_a: Some(problem_a))
-              let next_tick =
-                tick.delay(after: tick.millisec, run: SolveProblem(A, tick))
-              #(model, next_tick)
-            }
-            Done(answer) -> {
-              let model = Model(..model, answer_a: Some(answer))
-              #(model, effect.none())
-            }
-          }
-        }
-      }
-  }
-}
+// fn solvea(model: Model, tick: TimerTick) {
+//   case model.a_on_tick_index == tick.index {
+//     False -> #(model, effect.none())
+//     True ->
+//       case model.problem_a {
+//         None -> #(model, effect.none())
+//         Some(letters) -> {
+//           case actual_sln(letters) {
+//             Continue(problem_a) -> {
+//               let model = Model(..model, problem_a: Some(problem_a))
+//               let next_tick =
+//                 tick.delay(after: tick.millisec, run: SolveProblem(A, tick))
+//               #(model, next_tick)
+//             }
+//             Done(answer) -> {
+//               let model = Model(..model, answer_a: Some(answer))
+//               #(model, effect.none())
+//             }
+//           }
+//         }
+//       }
+//   }
+// }
 
 // exact same as a...just duplicated for b
-fn solveb(model: Model, tick: TimerTick) {
-  case model.b_on_tick_index == tick.index {
-    False -> #(model, effect.none())
-    True ->
-      case model.problem_b {
-        None -> #(model, effect.none())
-        Some(letters) -> {
-          case actual_sln(letters) {
-            Continue(problem_b) -> {
-              let model = Model(..model, problem_b: Some(problem_b))
-              let next_tick =
-                tick.delay(after: tick.millisec, run: SolveProblem(B, tick))
-              #(model, next_tick)
-            }
-            Done(answer) -> {
-              let model = Model(..model, answer_b: Some(answer))
-              #(model, effect.none())
-            }
-          }
-        }
-      }
-  }
-}
+// fn solveb(model: Model, tick: TimerTick) {
+//   case model.b_on_tick_index == tick.index {
+//     False -> #(model, effect.none())
+//     True ->
+//       case model.problem_b {
+//         None -> #(model, effect.none())
+//         Some(letters) -> {
+//           case actual_sln(letters) {
+//             Continue(problem_b) -> {
+//               let model = Model(..model, problem_b: Some(problem_b))
+//               let next_tick =
+//                 tick.delay(after: tick.millisec, run: SolveProblem(B, tick))
+//               #(model, next_tick)
+//             }
+//             Done(answer) -> {
+//               let model = Model(..model, answer_b: Some(answer))
+//               #(model, effect.none())
+//             }
+//           }
+//         }
+//       }
+//   }
+// }
 
-type Finished(sln) {
-  Done(String)
-  Continue(sln)
-}
-
-fn actual_sln(problem: Problem) {
+pub fn solve(problem: Problem) {
   case problem.travel_to {
     [] -> {
-      Done("answer: " <> int.to_string(problem.total_distance))
+      Ok("answer: " <> int.to_string(problem.total_distance))
     }
     [to_letter, ..to_rest] -> {
       let travel_to = case to_letter == problem.curr_letter {
@@ -252,8 +194,12 @@ fn actual_sln(problem: Problem) {
         V -> R
       }
       let total_distance = problem.total_distance + 1
-      let problem = Problem(travel_to:, total_distance:, curr_letter:)
-      Continue(problem)
+      Error(Problem(
+        travel_to:,
+        total_distance:,
+        curr_letter:,
+        tick_duration_ms: problem.tick_duration_ms,
+      ))
     }
   }
 }
@@ -262,26 +208,20 @@ const anim_a = "2a"
 
 const anim_b = "2b"
 
-pub fn viz(
-  problem_a: Option(Problem),
-  tick_duration_ms: Int,
-  animation_id: String,
-) {
-  h.div([a.style("display", "inline-block")], case problem_a {
+pub fn viz(problem: Option(Problem), animation_id: String) {
+  h.div([a.style("display", "inline-block")], case problem {
     None -> []
-    Some(problem_a) -> [
+    Some(problem) -> [
       h.p([], [
-        h.text(
-          "distance travelled: " <> int.to_string(problem_a.total_distance),
-        ),
+        h.text("distance travelled: " <> int.to_string(problem.total_distance)),
       ]),
       h.p([], [
         h.text(
           "waypoints remaining: "
-          <> int.to_string(list.length(problem_a.travel_to)),
+          <> int.to_string(list.length(problem.travel_to)),
         ),
       ]),
-      ..case problem_a.travel_to {
+      ..case problem.travel_to {
         [] -> [
           h.div([], [
             robot_thought([
@@ -300,7 +240,9 @@ pub fn viz(
         _ -> [
           h.style([], "
             .move-right {
-              animation: slideLeft " <> int.to_string(tick_duration_ms * 12) <> "ms linear infinite;
+              animation: slideLeft " <> int.to_string(
+            problem.tick_duration_ms * 12,
+          ) <> "ms linear infinite;
             }
             @keyframes slideLeft {
               0% { transform: translateX(0%); }
@@ -315,7 +257,7 @@ pub fn viz(
             ],
             [
               robot_thought(
-                problem_a.travel_to
+                problem.travel_to
                 |> list.take(3)
                 |> list.map(fn(emoji) {
                   h.span(
@@ -359,10 +301,7 @@ fn robot_thought(contents) {
       a.style("display", "inline-block"),
     ],
     [
-      h.span(
-        [a.style("font-size", "8em")],
-        [h.text("💭")],
-      ),
+      h.span([a.style("font-size", "8em")], [h.text("💭")]),
       h.span(
         [
           a.style("font-size", "1.3em"),
@@ -378,29 +317,29 @@ fn robot_thought(contents) {
   )
 }
 
-pub fn view(model: Model) -> element.Element(Message) {
-  shared.problem(
-    "Day 2",
-    shared.solve_btn(
-      UserClickProblem(A),
-      "Find travel distance",
-      model.help_text,
-    ),
-    model.answer_a,
-    viz(model.problem_a, model.tick_duration_ms, anim_a),
-    shared.solve_btn(
-      UserClickProblem(B),
-      "Rearrange input to find longest travel distance",
-      model.help_text,
-    ),
-    model.answer_b,
-    viz(model.problem_b, model.tick_duration_ms, anim_b),
-    model.help_text,
-    shared.problem_input(UserInputProblem, model.input),
-  )
-}
+// pub fn view(model: Model) -> element.Element(Message) {
+//   shared.problem(
+//     "Day 2",
+//     shared.solve_btn(
+//       UserClickProblem(A),
+//       "Find travel distance",
+//       model.help_text,
+//     ),
+//     model.answer_a,
+//     viz(model.problem_a, model.tick_duration_ms, anim_a),
+//     shared.solve_btn(
+//       UserClickProblem(B),
+//       "Rearrange input to find longest travel distance",
+//       model.help_text,
+//     ),
+//     model.answer_b,
+//     viz(model.problem_b, model.tick_duration_ms, anim_b),
+//     model.help_text,
+//     shared.problem_input(UserInputProblem, model.input),
+//   )
+// }
 
-fn rearrange_chars(letters) {
+pub fn rearrange_chars(letters) {
   let letter_counts = freq(letters)
   case letter_counts |> get_first([R, O, Y, G, Bl, V]) {
     Error(_) ->
@@ -458,3 +397,5 @@ fn get_first(items, find) {
       }
   }
 }
+
+pub const example = "groovyyoyo"
