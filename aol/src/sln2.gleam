@@ -6,7 +6,7 @@ import gleam/result
 import gleam/string
 import lustre/attribute as a
 import lustre/element/html as h
-import restart_animation
+// import restart_animation
 
 fn to_letter(s: String) {
   case s {
@@ -71,110 +71,6 @@ pub fn new_problem_and_tick(input) {
   )
 }
 
-// fn start_solving_a(
-//   model: Model,
-//   letters: List(Letter),
-// ) -> #(Model, effect.Effect(Message)) {
-//   let tick_ms = 10_000 / int.max(list.length(letters) * 5, 5)
-//   let model =
-//     Model(
-//       ..model,
-//       tick_duration_ms: tick_ms,
-//       a_on_tick_index: model.a_on_tick_index + 1,
-//       problem_a: Some(Problem(
-//         travel_to: letters,
-//         total_distance: 0,
-//         curr_letter: O,
-//       )),
-//     )
-//   restart_animation.restart("2a")
-
-//   solvea(model, TimerTick(tick_ms, model.a_on_tick_index))
-// }
-
-// fn start_solving_b(
-//   model: Model,
-//   letters: List(Letter),
-// ) -> #(Model, effect.Effect(Message)) {
-//   let tick_ms = 10_000 / int.max(list.length(letters) * 5, 5)
-//   let letters = case letters {
-//     [] -> Ok([])
-//     _ -> rearrange_chars(letters)
-//   }
-//   case letters {
-//     Ok(letters) -> {
-//       let model =
-//         Model(
-//           ..model,
-//           tick_duration_ms: tick_ms,
-//           b_on_tick_index: model.b_on_tick_index + 1,
-//           problem_b: Some(Problem(
-//             travel_to: letters,
-//             total_distance: 0,
-//             curr_letter: O,
-//           )),
-//         )
-//       restart_animation.restart("2b")
-
-//       solveb(model, TimerTick(tick_ms, model.b_on_tick_index))
-//     }
-//     Error(err) -> {
-//       // pretty sure no input could get here
-//       let model = Model(..model, help_text: Error(err))
-//       #(model, effect.none())
-//     }
-//   }
-// }
-
-// fn solvea(model: Model, tick: TimerTick) {
-//   case model.a_on_tick_index == tick.index {
-//     False -> #(model, effect.none())
-//     True ->
-//       case model.problem_a {
-//         None -> #(model, effect.none())
-//         Some(letters) -> {
-//           case actual_sln(letters) {
-//             Continue(problem_a) -> {
-//               let model = Model(..model, problem_a: Some(problem_a))
-//               let next_tick =
-//                 tick.delay(after: tick.millisec, run: SolveProblem(A, tick))
-//               #(model, next_tick)
-//             }
-//             Done(answer) -> {
-//               let model = Model(..model, answer_a: Some(answer))
-//               #(model, effect.none())
-//             }
-//           }
-//         }
-//       }
-//   }
-// }
-
-// exact same as a...just duplicated for b
-// fn solveb(model: Model, tick: TimerTick) {
-//   case model.b_on_tick_index == tick.index {
-//     False -> #(model, effect.none())
-//     True ->
-//       case model.problem_b {
-//         None -> #(model, effect.none())
-//         Some(letters) -> {
-//           case actual_sln(letters) {
-//             Continue(problem_b) -> {
-//               let model = Model(..model, problem_b: Some(problem_b))
-//               let next_tick =
-//                 tick.delay(after: tick.millisec, run: SolveProblem(B, tick))
-//               #(model, next_tick)
-//             }
-//             Done(answer) -> {
-//               let model = Model(..model, answer_b: Some(answer))
-//               #(model, effect.none())
-//             }
-//           }
-//         }
-//       }
-//   }
-// }
-
 pub fn solve(problem: Problem) {
   case problem.travel_to {
     [] -> {
@@ -204,9 +100,9 @@ pub fn solve(problem: Problem) {
   }
 }
 
-const anim_a = "2a"
-
-const anim_b = "2b"
+// const anim_a = "2a"
+//
+// const anim_b = "2b"
 
 pub fn viz(problem: Option(Problem), animation_id: String) {
   h.div([a.style("display", "inline-block")], case problem {

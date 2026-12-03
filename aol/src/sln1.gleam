@@ -25,7 +25,15 @@ pub type SolveFor {
   Lowest
 }
 
-pub fn solve(nums: Problem1, part_wants: SolveFor) {
+pub fn solve_a(nums) {
+  solve(nums, Highest)
+}
+
+pub fn solve_b(nums) {
+  solve(nums, Lowest)
+}
+
+fn solve(nums: Problem1, part_wants: SolveFor) {
   case nums.from {
     [] -> {
       let num_counts =

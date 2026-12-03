@@ -1,4 +1,5 @@
 import gleam/option.{None, Some}
+import gleam/string
 import lustre/attribute as a
 import lustre/element
 import lustre/element/html as h
@@ -16,7 +17,7 @@ pub fn problem(
   input,
 ) {
   h.div([a.style("min-height", "450px")], [
-    h.h3([], [h.text(day)]),
+    h.h3([], [h.a([a.href(day |> string.replace(" ", "-"))], [h.text(day)])]),
     h.div([], [
       case help_text {
         Ok(help_text) -> h.text(help_text)
