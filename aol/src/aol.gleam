@@ -1,24 +1,32 @@
-import gleam/string
 import gleam/option.{type Option, None, Some}
+import gleam/string
 import lustre
 import lustre/attribute as a
 import lustre/effect
 import lustre/element
 import lustre/element/html as h
 import lustre/event
+import paint/canvas
 import restart_animation
 import sln1
 import sln2
+import sln3
 import tick
 
 pub fn main() {
+  canvas.define_web_component()
   let app = lustre.application(init, update, view)
   let assert Ok(_) = lustre.start(app, "#app", Nil)
   Nil
 }
 
 fn init(_) {
-  let model = Model(init_day(sln1.example), init_day(sln2.example))
+  let model =
+    Model(
+      init_day(sln1.example),
+      init_day(sln2.example),
+      init_day(sln3.example),
+    )
   #(model, effect.none())
 }
 
@@ -26,6 +34,7 @@ type Model {
   Model(
     day_1: Day(sln1.Problem1, sln1.Problem1),
     day_2: Day(sln2.Problem, sln2.Problem),
+    day_3: Day(sln3.Problem, sln2.Problem),
   )
 }
 
@@ -58,6 +67,7 @@ fn init_day(example: String) {
 type Message {
   Day1(ProblemMessage)
   Day2(ProblemMessage)
+  Day3(ProblemMessage)
 }
 
 type ProblemMessage {
@@ -198,6 +208,64 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
             B -> aol_solve_b(model.day_2, tick, sln2.solve, Day2)
           }
           let model = Model(..model, day_2:)
+          #(model, effect)
+        }
+      }
+    Day3(message) ->
+      case message {
+        UserInputProblem(input) -> {
+          let #(day_3, effect) =
+            user_input_problem(
+              model.day_3,
+              sln3.parse,
+              input,
+              sln3.solve_a,
+              Day3,
+              sln3.new_problem_and_tick_a,
+            )
+          let model = Model(..model, day_3:)
+          #(model, effect)
+        }
+        UserClickProblem(part) ->
+          case sln3.parse(model.day_3.input) {
+            Ok(parsed) -> {
+              let #(day, effect) = case part {
+                A ->
+                  start_solving_a(
+                    model.day_3,
+                    parsed,
+                    sln3.solve_a,
+                    Day3,
+                    sln3.new_problem_and_tick_a,
+                  )
+                B ->
+                  start_solving_b(
+                    model.day_3,
+                    parsed,
+                    sln3.solve_b,
+                    Day3,
+                    sln3.new_problem_and_tick_b,
+                  )
+              }
+              let model =
+                Model(
+                  ..model,
+                  day_3: Day(..day, help_text: Ok("paste input here")),
+                )
+              #(model, effect)
+            }
+            Error(err) -> {
+              let model =
+                Model(..model, day_3: Day(..model.day_3, help_text: Error(err)))
+              #(model, effect.none())
+            }
+          }
+        SolveProblem(part:, tick:) -> {
+          let #(day_3, effect) = case part {
+            A -> aol_solve_a(model.day_3, tick, sln3.solve_a, Day3)
+            B -> aol_solve_b(model.day_3, tick, sln3.solve_b, Day3)
+          }
+          let model = Model(..model, day_3:)
           #(model, effect)
         }
       }
@@ -365,6 +433,25 @@ fn aol_solve_b(
 
 fn view(model: Model) {
   h.main([], [
+    problem(
+      "Day 3",
+      solve_btn(
+        Day3(UserClickProblem(A)),
+        "Count tree squares",
+        model.day_3.help_text,
+      ),
+      model.day_3.part_a.answer,
+      sln3.viz_a(model.day_3.part_a.problem),
+      solve_btn(
+        Day3(UserClickProblem(B)),
+        "Count tree squares, including rotated",
+        model.day_3.help_text,
+      ),
+      model.day_3.part_b.answer,
+      sln3.viz_b(model.day_3.part_b.problem),
+      model.day_3.help_text,
+      problem_input(fn(s) { Day3(UserInputProblem(s)) }, model.day_3.input),
+    ),
     problem(
       "Day 2",
       solve_btn(

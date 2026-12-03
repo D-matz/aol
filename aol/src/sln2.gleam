@@ -59,7 +59,6 @@ pub fn parse(input: String) {
 
 pub fn new_problem_and_tick(input) {
   let tick_duration_ms = 10_000 / int.max(list.length(input) * 5, 5)
-  echo tick_duration_ms
   #(
     Some(Problem(
       travel_to: input,
