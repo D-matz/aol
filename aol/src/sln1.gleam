@@ -8,6 +8,17 @@ import gleam/result
 import gleam/string
 import lustre/attribute as a
 import lustre/element
+import shared
+
+pub const sln =
+  shared.DayStuff(
+    parse_a: parse,
+    parse_b: parse,
+    new_problem_and_tick_a: new_problem_and_tick,
+    new_problem_and_tick_b: new_problem_and_tick,
+    solve_a:,
+    solve_b:,
+  )
 
 pub type Problem1 {
   Problem1(from: List(Int), into: Dict(Int, Int))

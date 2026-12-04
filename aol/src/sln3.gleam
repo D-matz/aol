@@ -10,20 +10,27 @@ import lustre/element
 import lustre/element/html as h
 import paint
 import paint/encode
+import shared
 
-pub type PointA {
-  PointA(x: Int, y: Int)
-}
+pub const sln =
+  shared.DayStuff(
+    parse_a:,
+    parse_b:,
+    solve_a:,
+    solve_b:,
+    new_problem_and_tick_a:,
+    new_problem_and_tick_b:,
+  )
 
-pub type PointB {
-  PointB(x: Int, y: Int)
+pub type Point {
+  Point(x: Int, y: Int)
 }
 
 pub type ProblemA {
   ProblemA(
     // don't actually need to do 2x int.range just to go over each tree as start xdd
-    possible_starting_trees: List(PointA),
-    trees_xy: Set(PointA),
+    possible_starting_trees: List(Point),
+    trees_xy: Set(Point),
     square_counter: Int,
     try_square_size: Int,
     max_x: Int,
@@ -36,21 +43,21 @@ pub type ProblemA {
 
 pub type GoodSquare {
   GoodSquare(
-    top_left: PointA,
-    top_right: PointA,
-    bottom_right: PointA,
-    bottom_left: PointA,
+    top_left: Point,
+    top_right: Point,
+    bottom_right: Point,
+    bottom_left: Point,
   )
 }
 
 pub type ProblemB {
   ProblemB(
     // don't actually need to do 2x int.range just to go over each tree as start xdd
-    possible_starting_trees: List(PointB),
-    trees_xy: Set(PointB),
+    possible_starting_trees: List(Point),
+    trees_xy: Set(Point),
     square_counter: Int,
     // for b we try all possible opposite corners below/right of start tree
-    try_opposite: Option(PointB),
+    try_opposite: Option(Point),
     max_x: Int,
     max_y: Int,
     // just to show last square that worked in viz
@@ -62,10 +69,10 @@ pub type ProblemB {
 
 pub type SquareB {
   SquareB(
-    top_left: PointB,
-    top_right: PointB,
-    bottom_right: PointB,
-    bottom_left: PointB,
+    top_left: Point,
+    top_right: Point,
+    bottom_right: Point,
+    bottom_left: Point,
   )
 }
 
@@ -87,7 +94,9 @@ pub fn new_problem_and_tick_a(stuff_idk) {
   )
 }
 
-pub fn new_problem_and_tick_b(stuff_idk) {
+pub fn new_problem_and_tick_b(
+  stuff_idk: #(List(Point), Set(Point), Int, Int),
+) -> #(Option(ProblemB), Int) {
   let #(possible_starting_trees, trees_xy, max_x, max_y) = stuff_idk
   #(
     Some(ProblemB(
@@ -113,7 +122,7 @@ pub fn solve_a(problem: ProblemA) {
     [top_left, ..rest] -> {
       let try_square_size = problem.try_square_size + 1
       let bottom_right =
-        PointA(top_left.x + try_square_size, top_left.y + try_square_size)
+        Point(top_left.x + try_square_size, top_left.y + try_square_size)
       case bottom_right.x < problem.max_x && bottom_right.y < problem.max_y {
         False ->
           // reached end of input size
@@ -128,19 +137,19 @@ pub fn solve_a(problem: ProblemA) {
         True -> {
           let #(square_counter, last) = case
             problem.trees_xy
-            |> set.contains(PointA(bottom_right.x, bottom_right.y))
+            |> set.contains(Point(bottom_right.x, bottom_right.y))
             && problem.trees_xy
-            |> set.contains(PointA(top_left.x, bottom_right.y))
+            |> set.contains(Point(top_left.x, bottom_right.y))
             && problem.trees_xy
-            |> set.contains(PointA(bottom_right.x, top_left.y))
+            |> set.contains(Point(bottom_right.x, top_left.y))
           {
             True -> #(
               problem.square_counter + 1,
               Some(GoodSquare(
                 top_left:,
-                top_right: PointA(bottom_right.x, top_left.y),
-                bottom_right: PointA(bottom_right.x, bottom_right.y),
-                bottom_left: PointA(top_left.x, bottom_right.y),
+                top_right: Point(bottom_right.x, top_left.y),
+                bottom_right: Point(bottom_right.x, bottom_right.y),
+                bottom_left: Point(top_left.x, bottom_right.y),
               )),
             )
             False -> #(problem.square_counter, problem.last)
@@ -169,15 +178,15 @@ pub fn solve_b(problem: ProblemB) {
         // #.#.#
         // .....
         // #.#.#
-        None -> PointB(x: top_left.x, y: top_left.y + 1)
+        None -> Point(x: top_left.x, y: top_left.y + 1)
       }
       let try_opposite_x = try_opposite.x + 1
       let try_opposite = case try_opposite.x < problem.max_x {
-        True -> Ok(PointB(try_opposite_x, try_opposite.y))
+        True -> Ok(Point(try_opposite_x, try_opposite.y))
         False -> {
           let try_opposite_y = try_opposite.y + 1
           case try_opposite_y < problem.max_y {
-            True -> Ok(PointB(top_left.x, try_opposite_y))
+            True -> Ok(Point(top_left.x, try_opposite_y))
             False -> Error(Nil)
           }
         }
@@ -249,7 +258,7 @@ type PointF {
   PointF(x: Float, y: Float)
 }
 
-fn other_two_corners(top_left: PointB, bottom_right: PointB) {
+fn other_two_corners(top_left: Point, bottom_right: Point) {
   let x_diff =
     { int.to_float(bottom_right.x) -. int.to_float(top_left.x) } /. 2.0
   let y_diff =
@@ -275,7 +284,7 @@ fn whole_num_point(pt: PointF) {
     float.loosely_equals(pt.x, int.to_float(rounded_x), 0.000000001)
     && float.loosely_equals(pt.y, int.to_float(rounded_y), 0.000000001)
   {
-    True -> Ok(PointB(rounded_x, rounded_y))
+    True -> Ok(Point(rounded_x, rounded_y))
     False -> Error(Nil)
   }
 }
@@ -302,13 +311,13 @@ fn draw_forest(problem: ProblemA) -> element.Element(a) {
         15
         - { { problem.max_x |> int.min(problem.max_y) |> int.min(150) } / 11 }
       let position = fn(p) { int.to_float({ p * tree_spacing } + 15) }
-      let top_right = PointA(top_left.x + problem.try_square_size, top_left.y)
+      let top_right = Point(top_left.x + problem.try_square_size, top_left.y)
       let bottom_right =
-        PointA(
+        Point(
           top_left.x + problem.try_square_size,
           top_left.y + problem.try_square_size,
         )
-      let bottom_left = PointA(top_left.x, top_left.y + problem.try_square_size)
+      let bottom_left = Point(top_left.x, top_left.y + problem.try_square_size)
       let square =
         draw_square(top_left, top_right, bottom_right, bottom_left, position)
         |> paint.stroke(colour.dark_gray, 5.0)
@@ -344,15 +353,15 @@ fn draw_forest(problem: ProblemA) -> element.Element(a) {
 }
 
 fn draw_square(
-  top_left: PointA,
-  top_right: PointA,
-  bottom_right: PointA,
-  bottom_left: PointA,
+  top_left: Point,
+  top_right: Point,
+  bottom_right: Point,
+  bottom_left: Point,
   position,
 ) -> paint.Picture {
   let square =
     [top_right, bottom_right, bottom_left, top_left]
-    |> list.map(fn(point: PointA) {
+    |> list.map(fn(point: Point) {
       #(position(point.x) +. 10.0, position(point.y)) |> paint.path_line
     })
   paint.path(#(position(top_left.x) +. 10.0, position(top_left.y)), square)
@@ -441,7 +450,7 @@ fn draw_square_b(from: SquareB, position) -> paint.Picture {
       from.bottom_left,
       from.top_left,
     ]
-    |> list.map(fn(point: PointB) {
+    |> list.map(fn(point: Point) {
       #(position(point.x) +. 10.0, position(point.y)) |> paint.path_line
     })
   paint.path(
@@ -457,7 +466,7 @@ pub const example =
 .....
 #.#.#"
 
-pub fn parse(input: String) {
+pub fn parse_a(input: String) {
   let input =
     input
     |> string.trim
@@ -478,7 +487,7 @@ pub fn parse(input: String) {
             case inner {
               Ok(inner) ->
                 case spot {
-                  "#" -> Ok([PointA(x: rownum, y: colnum), ..inner])
+                  "#" -> Ok([Point(x: rownum, y: colnum), ..inner])
                   "." -> Ok(inner)
                   _ -> Error("# or . only")
                 }
@@ -502,7 +511,7 @@ pub fn parse(input: String) {
                     case spot {
                       "#" ->
                         inner_tree_acc
-                        |> set.insert(PointA(x: rownum, y: colnum))
+                        |> set.insert(Point(x: rownum, y: colnum))
                       "." -> inner_tree_acc
                       _ -> panic as "idk checked list already whatever"
                     }
@@ -540,7 +549,7 @@ pub fn parse_b(input: String) {
             case inner {
               Ok(inner) ->
                 case spot {
-                  "#" -> Ok([PointB(x: rownum, y: colnum), ..inner])
+                  "#" -> Ok([Point(x: rownum, y: colnum), ..inner])
                   "." -> Ok(inner)
                   _ -> Error("# or . only")
                 }
@@ -564,7 +573,7 @@ pub fn parse_b(input: String) {
                     case spot {
                       "#" ->
                         inner_tree_acc
-                        |> set.insert(PointB(x: rownum, y: colnum))
+                        |> set.insert(Point(x: rownum, y: colnum))
                       "." -> inner_tree_acc
                       _ -> panic as "idk checked list already whatever"
                     }

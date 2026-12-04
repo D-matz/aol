@@ -6,6 +6,18 @@ import gleam/result
 import gleam/string
 import lustre/attribute as a
 import lustre/element/html as h
+import restart_animation
+import shared
+
+pub const sln =
+  shared.DayStuff(
+    parse_a:,
+    parse_b:,
+    new_problem_and_tick_a:,
+    new_problem_and_tick_b:,
+    solve_a:,
+    solve_b: solve_a,
+  )
 
 fn to_letter(s: String) {
   case s {
@@ -61,7 +73,17 @@ pub fn parse_b(input: String) {
   input |> parse_a |> result.map(rearrange_chars) |> result.flatten
 }
 
-pub fn new_problem_and_tick(input) {
+fn new_problem_and_tick_a(input) {
+  restart_animation.restart(anim_a)
+  new_problem_and_tick(input)
+}
+
+fn new_problem_and_tick_b(input) {
+  restart_animation.restart(anim_b)
+  new_problem_and_tick(input)
+}
+
+fn new_problem_and_tick(input) {
   let tick_duration_ms = 10_000 / int.max(list.length(input) * 5, 5)
   #(
     Some(Problem(
@@ -74,7 +96,7 @@ pub fn new_problem_and_tick(input) {
   )
 }
 
-pub fn solve(problem: Problem) {
+fn solve_a(problem: Problem) {
   case problem.travel_to {
     [] -> {
       Ok("answer: " <> int.to_string(problem.total_distance))

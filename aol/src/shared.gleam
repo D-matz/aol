@@ -1,79 +1,29 @@
-import gleam/option.{None, Some}
-import gleam/string
-import lustre/attribute as a
-import lustre/element
-import lustre/element/html as h
-import lustre/event
+import gleam/option.{type Option}
 
-pub fn problem(
-  day,
-  button_a,
-  answer_a,
-  viz_a,
-  button_b,
-  answer_b,
-  viz_b,
-  help_text,
-  input,
-) {
-  h.div([a.style("min-height", "450px")], [
-    h.h3([], [h.a([a.href(day |> string.replace(" ", "-"))], [h.text(day)])]),
-    h.div([], [
-      case help_text {
-        Ok(help_text) -> h.text(help_text)
-        // might make this red later
-        Error(help_text) -> h.text(help_text)
-      },
-    ]),
-    h.div([a.style("display", "flex"), a.style("flex-wrap", "wrap")], [
-      input,
-      one_problem(button_a, answer_a, viz_a),
-      one_problem(button_b, answer_b, viz_b),
-    ]),
-  ])
-}
-
-pub fn one_problem(btn, txt, viz) {
-  h.div(
-    [
-      a.style("width", "500px"),
-      a.style("padding", "10px"),
-    ],
-    [
-      h.div([], [
-        btn,
-        case txt {
-          Some(txt) -> h.span([], [h.text(txt)])
-          None -> element.none()
-        },
-      ]),
-      viz,
-    ],
+pub type DayStuff(parsed_a, parsed_b, problem_a, problem_b) {
+  DayStuff(
+    parse_a: fn(String) -> Result(parsed_a, String),
+    parse_b: fn(String) -> Result(parsed_b, String),
+    new_problem_and_tick_a: fn(parsed_a) -> #(Option(problem_a), Int),
+    new_problem_and_tick_b: fn(parsed_b) -> #(Option(problem_b), Int),
+    solve_a: fn(problem_a) -> Result(String, problem_a),
+    solve_b: fn(problem_b) -> Result(String, problem_b),
   )
 }
 
-pub fn problem_input(user_type, user_text) {
-  h.textarea(
-    [
-      event.on_input(user_type),
-      a.style("width", "100px"),
-      a.style("height", "200px"),
-    ],
-    user_text,
+pub type Day(problem_a, problem_b) {
+  Day(
+    input: String,
+    help_text: Result(String, String),
+    part_a: StuffFor(problem_a),
+    part_b: StuffFor(problem_b),
   )
 }
 
-pub fn solve_btn(user_click, btn_text, help_text) {
-  h.button(
-    [
-      a.disabled(case help_text {
-        Ok(_) -> False
-        Error(_) -> True
-      }),
-      a.style("padding", "5px"),
-      a.style("margin", "5px"),
-      event.on_click(user_click),
-    ],
-    [h.text(btn_text)],
+pub type StuffFor(problem_model) {
+  StuffFor(
+    problem: Option(problem_model),
+    answer: Option(String),
+    on_tick_index: Int,
   )
 }
