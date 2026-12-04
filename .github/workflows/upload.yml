@@ -1,28 +1,28 @@
-# name: upload
-# on: push
-# jobs:
-#   test:
-#     runs-on: ubuntu-latest
-#     steps:
-#       - uses: actions/checkout@v7
-#       - uses: erlef/setup-beam@v1
-#         with:
-#           otp-version: "29"
-#           gleam-version: "1.19.2"
-#           rebar3-version: "3"
-#       - run: gleam run -m lustre/dev build
-#         working-directory: aol
-#       - uses: actions/checkout@v7
-#         with:
-#           repository: d-matz/blog
-#           token: ${{ secrets.BLOG_TOKEN }}
-#           path: other
-#       - run: |
-#           mkdir -p other/static
-#           cp aol/dist/aol.js other/static/
-#           cd other
-#           git config user.name github-actions
-#           git config user.email github-actions@github.com
-#           git add static/aol.js
-#           git commit -m "Update aol.js" || exit 0
-#           git push
+name: upload
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          gleam-version: "1.19.2"
+          rebar3-version: "3"
+      - run: gleam run -m lustre/dev build
+        working-directory: aol
+      - uses: actions/checkout@v7
+        with:
+          repository: d-matz/blog
+          token: ${{ secrets.BLOG_TOKEN }}
+          path: other
+      - run: |
+          mkdir -p other/static
+          cp aol/dist/aol.js other/static/
+          cd other
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add static/aol.js
+          git commit -m "Update aol.js" || exit 0
+          git push
