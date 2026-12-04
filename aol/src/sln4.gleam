@@ -232,7 +232,7 @@ fn viz(problem: Problem) {
   case problem.previous_answer {
     Some(previous_answer) ->
       h.div([a.style("overflow", "auto"), a.style("max-width", "80vw")], [
-        h.p([a.style("height", "1.5em"),], [
+        h.p([a.style("height", "1.5em"), a.style("white-space", "nowrap"),], [
           h.text("line solution: "),
           ..working_repeat(previous_answer.line, previous_answer.repeat_len)
         ]),
@@ -243,7 +243,7 @@ fn viz(problem: Problem) {
         [] -> element.none()
         [line, ..] ->
           h.div([a.style("overflow", "auto"), a.style("max-width", "80vw")], [
-            h.p([a.style("height", "1.5em"),], [
+            h.p([a.style("height", "1.5em"),  a.style("white-space", "nowrap"),], [
               h.text("try repeat len " <> int.to_string(problem.try_repeat_len)),
             ]),
             viz_step(line, problem.try_repeat_len),
