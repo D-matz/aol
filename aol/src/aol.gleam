@@ -223,7 +223,7 @@ fn one_problem(btn, txt, viz) {
     [
       a.style("width", "500px"),
       a.style("padding", "10px"),
-      a.style("min-height", "275px")
+      a.style("min-height", "285px")
     ],
     [
       h.div([], [

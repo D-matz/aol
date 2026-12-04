@@ -231,8 +231,8 @@ pub fn viz_b(problem: Option(Problem)) {
 fn viz(problem: Problem) {
   case problem.previous_answer {
     Some(previous_answer) ->
-      h.div([], [
-        h.p([a.style("height", "1.5em"), a.style("align-content", "center")], [
+      h.div([a.style("overflow", "visible")], [
+        h.p([a.style("height", "1.5em"),], [
           h.text("line solution: "),
           ..working_repeat(previous_answer.line, previous_answer.repeat_len)
         ]),
@@ -242,8 +242,8 @@ fn viz(problem: Problem) {
       case problem.line {
         [] -> element.none()
         [line, ..] ->
-          h.div([], [
-            h.p([a.style("height", "1.5em"), a.style("align-content", "center")], [
+          h.div([a.style("overflow", "visible")], [
+            h.p([a.style("height", "1.5em"),], [
               h.text("try repeat len " <> int.to_string(problem.try_repeat_len)),
             ]),
             viz_step(line, problem.try_repeat_len),
