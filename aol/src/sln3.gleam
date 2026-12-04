@@ -16,7 +16,7 @@ pub type PointA {
 }
 
 pub type PointB {
-  PointB(x: Float, y: Float)
+  PointB(x: Int, y: Int)
 }
 
 pub type ProblemA {
@@ -51,8 +51,8 @@ pub type ProblemB {
     square_counter: Int,
     // for b we try all possible opposite corners below/right of start tree
     try_opposite: Option(PointB),
-    max_x: Float,
-    max_y: Float,
+    max_x: Int,
+    max_y: Int,
     // just to show last square that worked in viz
     last_good: Option(SquareB),
     last_any: Option(SquareB),
@@ -99,9 +99,9 @@ pub fn new_problem_and_tick_b(stuff_idk) {
       max_y:,
       last_good: None,
       last_any: None,
-      canvas_size: { int.max(float.round(max_x), float.round(max_y)) * 3 } + 150,
+      canvas_size: { int.max(max_x, max_y) * 3 } + 150,
     )),
-    int.min(625_000 / float.round(max_x *. max_x *. max_y *. max_y), 1000),
+    int.min(625_000 / { max_x * max_x * max_y * max_y }, 1000),
   )
 }
 
@@ -169,14 +169,14 @@ pub fn solve_b(problem: ProblemB) {
         // #.#.#
         // .....
         // #.#.#
-        None -> PointB(x: top_left.x, y: top_left.y +. 1.0)
+        None -> PointB(x: top_left.x, y: top_left.y + 1)
       }
-      let try_opposite_x = try_opposite.x +. 1.0
-      let try_opposite = case try_opposite.x <. problem.max_x {
+      let try_opposite_x = try_opposite.x + 1
+      let try_opposite = case try_opposite.x < problem.max_x {
         True -> Ok(PointB(try_opposite_x, try_opposite.y))
         False -> {
-          let try_opposite_y = try_opposite.y +. 1.0
-          case try_opposite_y <. problem.max_y {
+          let try_opposite_y = try_opposite.y + 1
+          case try_opposite_y < problem.max_y {
             True -> Ok(PointB(top_left.x, try_opposite_y))
             False -> Error(Nil)
           }
@@ -194,51 +194,49 @@ pub fn solve_b(problem: ProblemB) {
             ),
           )
         Ok(try_opposite) -> {
-          let #(bottom_left, top_right) =
-            other_two_corners(top_left, try_opposite)
-
-          // these are off the forest square and impossible,
-          // let's just skip showing them
-          // I think also could say once top right y < 0 can go on to next row or something clever, but trickier
-          case
-            bottom_left.x <. 0.0
-            || bottom_left.y >. problem.max_y
-            || top_right.y <. 0.0
-            || top_right.x >. problem.max_x
-            || try_opposite.x >. problem.max_x
-            || try_opposite.y >. problem.max_y
-          {
-            True ->
-              solve_b(ProblemB(..problem, try_opposite: Some(try_opposite)))
-            False -> {
-              let try_square =
-                SquareB(
-                  top_left:,
-                  top_right:,
-                  bottom_right: try_opposite,
-                  bottom_left:,
-                )
-              let problem =
-                ProblemB(
-                  ..problem,
-                  try_opposite: Some(try_opposite),
-                  last_any: Some(try_square),
-                )
-              Error(
-                case
-                  problem.trees_xy |> set.contains(try_opposite)
-                  && problem.trees_xy |> set.contains(bottom_left)
-                  && problem.trees_xy |> set.contains(top_right)
-                {
-                  True ->
-                    ProblemB(
-                      ..problem,
-                      square_counter: problem.square_counter + 1,
-                      last_good: Some(try_square),
+          let problem = ProblemB(..problem, try_opposite: Some(try_opposite))
+          case other_two_corners(top_left, try_opposite) {
+            // if not a whole number skip this point, recurse and try next for this tree
+            Error(_) -> solve_b(problem)
+            Ok(#(bottom_left, top_right)) -> {
+              // these are off the forest square and impossible,
+              // let's just skip showing them
+              // I think also could say once top right y < 0 can go on to next row or something clever, but trickier
+              case
+                bottom_left.x < 0
+                || bottom_left.y >= problem.max_y
+                || top_right.y < 0
+                || top_right.x > problem.max_x
+                || try_opposite.x > problem.max_x
+                || try_opposite.y >= problem.max_y
+              {
+                True -> solve_b(problem)
+                False -> {
+                  let try_square =
+                    SquareB(
+                      top_left:,
+                      top_right:,
+                      bottom_right: try_opposite,
+                      bottom_left:,
                     )
-                  False -> problem
-                },
-              )
+                  let problem = ProblemB(..problem, last_any: Some(try_square))
+                  Error(
+                    case
+                      problem.trees_xy |> set.contains(try_opposite)
+                      && problem.trees_xy |> set.contains(bottom_left)
+                      && problem.trees_xy |> set.contains(top_right)
+                    {
+                      True ->
+                        ProblemB(
+                          ..problem,
+                          square_counter: problem.square_counter + 1,
+                          last_good: Some(try_square),
+                        )
+                      False -> problem
+                    },
+                  )
+                }
+              }
             }
           }
         }
@@ -247,13 +245,39 @@ pub fn solve_b(problem: ProblemB) {
   }
 }
 
+type PointF {
+  PointF(x: Float, y: Float)
+}
+
 fn other_two_corners(top_left: PointB, bottom_right: PointB) {
-  let x_diff = { bottom_right.x -. top_left.x } /. 2.0
-  let y_diff = { bottom_right.y -. top_left.y } /. 2.0
-  let center = PointB(top_left.x +. x_diff, top_left.y +. y_diff)
-  let right_upper = PointB(center.x +. y_diff, center.y -. x_diff)
-  let left_lower = PointB(center.x -. y_diff, center.y +. x_diff)
-  #(left_lower, right_upper)
+  let x_diff =
+    { int.to_float(bottom_right.x) -. int.to_float(top_left.x) } /. 2.0
+  let y_diff =
+    { int.to_float(bottom_right.y) -. int.to_float(top_left.y) } /. 2.0
+  let center_x = int.to_float(top_left.x) +. x_diff
+  let center_y = int.to_float(top_left.y) +. y_diff
+  let right_upper = PointF(center_x +. y_diff, center_y -. x_diff)
+  let left_lower = PointF(center_x -. y_diff, center_y +. x_diff)
+  case whole_num_point(right_upper) {
+    Ok(right_upper) ->
+      case whole_num_point(left_lower) {
+        Ok(left_lower) -> Ok(#(left_lower, right_upper))
+        Error(_) -> Error(Nil)
+      }
+    Error(_) -> Error(Nil)
+  }
+}
+
+fn whole_num_point(pt: PointF) {
+  let rounded_x = pt.x |> float.round
+  let rounded_y = pt.y |> float.round
+  case
+    float.loosely_equals(pt.x, int.to_float(rounded_x), 0.000000001)
+    && float.loosely_equals(pt.y, int.to_float(rounded_y), 0.000000001)
+  {
+    True -> Ok(PointB(rounded_x, rounded_y))
+    False -> Error(Nil)
+  }
 }
 
 pub fn viz_a(problem: Option(ProblemA)) {
@@ -369,13 +393,13 @@ fn draw_forest_b(problem: ProblemB) -> element.Element(a) {
         15
         - {
           {
-            float.round(problem.max_x)
-            |> int.min(float.round(problem.max_y))
+            problem.max_x
+            |> int.min(problem.max_y)
             |> int.min(150)
           }
           / 11
         }
-      let position = fn(p) { { p *. int.to_float(tree_spacing) } +. 15.0 }
+      let position = fn(p) { int.to_float({ p * tree_spacing } + 15) }
       let forest =
         problem.trees_xy
         |> set.to_list
@@ -501,13 +525,13 @@ pub fn parse_b(input: String) {
     |> list.filter(fn(s) { s != "" })
     |> list.map(string.to_graphemes)
 
-  let max_y = input |> list.length |> int.to_float
+  let max_y = input |> list.length
   case input {
     [] -> Error("can't be empty")
     [first_row, ..] -> {
-      let max_x = first_row |> list.length |> int.to_float
+      let max_x = first_row |> list.length
       // idk why
-      let max_x = max_x -. 1.0
+      let max_x = max_x - 1
       let all_trees =
         input
         |> list.index_fold(from: Ok([]), with: fn(outer, row, colnum) {
@@ -516,11 +540,7 @@ pub fn parse_b(input: String) {
             case inner {
               Ok(inner) ->
                 case spot {
-                  "#" ->
-                    Ok([
-                      PointB(x: int.to_float(rownum), y: int.to_float(colnum)),
-                      ..inner
-                    ])
+                  "#" -> Ok([PointB(x: rownum, y: colnum), ..inner])
                   "." -> Ok(inner)
                   _ -> Error("# or . only")
                 }
@@ -544,10 +564,7 @@ pub fn parse_b(input: String) {
                     case spot {
                       "#" ->
                         inner_tree_acc
-                        |> set.insert(PointB(
-                          x: int.to_float(rownum),
-                          y: int.to_float(colnum),
-                        ))
+                        |> set.insert(PointB(x: rownum, y: colnum))
                       "." -> inner_tree_acc
                       _ -> panic as "idk checked list already whatever"
                     }
