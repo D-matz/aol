@@ -11,6 +11,7 @@ import shared
 import sln1
 import sln2
 import sln3
+import sln4
 import tick
 
 pub fn main() {
@@ -26,6 +27,7 @@ fn init(_) {
       init_day(sln1.example),
       init_day(sln2.example),
       init_day(sln3.example),
+      init_day(sln4.example),
     )
   #(model, effect.none())
 }
@@ -35,15 +37,7 @@ type Model {
     day_1: shared.Day(sln1.Problem1, sln1.Problem1),
     day_2: shared.Day(sln2.Problem, sln2.Problem),
     day_3: shared.Day(sln3.ProblemA, sln3.ProblemB),
-  )
-}
-
-fn init_day(example: String) {
-  shared.Day(
-    input: example,
-    help_text: Ok("paste input here"),
-    part_a: shared.StuffFor(problem: None, answer: None, on_tick_index: 0),
-    part_b: shared.StuffFor(problem: None, answer: None, on_tick_index: 0),
+    day_4: shared.Day(sln4.Problem, sln4.Problem),
   )
 }
 
@@ -51,6 +45,7 @@ type Message {
   Day1(ProblemMessage)
   Day2(ProblemMessage)
   Day3(ProblemMessage)
+  Day4(ProblemMessage)
 }
 
 type ProblemMessage {
@@ -97,7 +92,184 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
         day_msg: Day3,
         update_day: fn(model, day_3) { Model(..model, day_3:) },
       )
+    Day4(message) ->
+      update_day(
+        day_stuff: sln4.sln,
+        model:,
+        message:,
+        day: model.day_4,
+        day_msg: Day4,
+        update_day: fn(model, day_4) { Model(..model, day_4:) },
+      )
   }
+}
+
+fn view(model: Model) {
+  h.main([], [
+    problem(
+      "Day 4",
+      solve_btn(
+        Day4(UserClickProblem(A)),
+        "Total tiles needed for repeat",
+        model.day_4.help_text,
+      ),
+      model.day_4.part_a.answer,
+      sln4.viz_a(model.day_4.part_a.problem),
+      solve_btn(
+        Day4(UserClickProblem(B)),
+        "Total tiles needed for repeat as one string",
+        model.day_4.help_text,
+      ),
+      model.day_4.part_b.answer,
+      sln4.viz_b(model.day_4.part_b.problem),
+      model.day_4.help_text,
+      problem_input(fn(s) { Day4(UserInputProblem(s)) }, model.day_4.input),
+    ),
+    problem(
+      "Day 3",
+      solve_btn(
+        Day3(UserClickProblem(A)),
+        "Count tree squares",
+        model.day_3.help_text,
+      ),
+      model.day_3.part_a.answer,
+      sln3.viz_a(model.day_3.part_a.problem),
+      solve_btn(
+        Day3(UserClickProblem(B)),
+        "Count tree squares, including rotated",
+        model.day_3.help_text,
+      ),
+      model.day_3.part_b.answer,
+      sln3.viz_b(model.day_3.part_b.problem),
+      model.day_3.help_text,
+      problem_input(fn(s) { Day3(UserInputProblem(s)) }, model.day_3.input),
+    ),
+    problem(
+      "Day 2",
+      solve_btn(
+        Day2(UserClickProblem(A)),
+        "Find travel distance",
+        model.day_2.help_text,
+      ),
+      model.day_2.part_a.answer,
+      sln2.viz_a(model.day_2.part_a.problem),
+      solve_btn(
+        Day2(UserClickProblem(B)),
+        "Rearrange input to find longest travel distance",
+        model.day_2.help_text,
+      ),
+      model.day_2.part_b.answer,
+      sln2.viz_b(model.day_2.part_b.problem),
+      model.day_2.help_text,
+      problem_input(fn(s) { Day2(UserInputProblem(s)) }, model.day_2.input),
+    ),
+    problem(
+      "Day 1",
+      solve_btn(
+        Day1(UserClickProblem(A)),
+        "Most common IDs",
+        model.day_1.help_text,
+      ),
+      model.day_1.part_a.answer,
+      sln1.viz_1a(model.day_1.part_a.problem),
+      solve_btn(
+        Day1(UserClickProblem(B)),
+        "Least common IDs",
+        model.day_1.help_text,
+      ),
+      model.day_1.part_b.answer,
+      sln1.viz_1b(model.day_1.part_b.problem),
+      model.day_1.help_text,
+      problem_input(fn(s) { Day1(UserInputProblem(s)) }, model.day_1.input),
+    ),
+  ])
+}
+
+// -----------------------------nothing below here is day specific--------------------------------
+
+fn problem(
+  day,
+  button_a,
+  answer_a,
+  viz_a,
+  button_b,
+  answer_b,
+  viz_b,
+  help_text,
+  input,
+) {
+  let day_id = string.replace(day, " ", "-")
+  h.div([a.style("min-height", "450px")], [
+    h.h3([], [
+      h.a([a.id(day_id), a.href("#" <> day_id)], [h.text(day)]),
+    ]),
+    h.div([], [
+      case help_text {
+        Ok(help_text) -> h.text(help_text)
+        // might make this red later
+        Error(help_text) -> h.text(help_text)
+      },
+    ]),
+    h.div([a.style("display", "flex"), a.style("flex-wrap", "wrap")], [
+      input,
+      one_problem(button_a, answer_a, viz_a),
+      one_problem(button_b, answer_b, viz_b),
+    ]),
+  ])
+}
+
+fn one_problem(btn, txt, viz) {
+  h.div(
+    [
+      a.style("width", "500px"),
+      a.style("padding", "10px"),
+    ],
+    [
+      h.div([], [
+        btn,
+        case txt {
+          Some(txt) -> h.span([], [h.text(txt)])
+          None -> element.none()
+        },
+      ]),
+      viz,
+    ],
+  )
+}
+
+fn problem_input(user_type, user_text) {
+  h.textarea(
+    [
+      event.on_input(user_type),
+      a.style("width", "100px"),
+      a.style("height", "200px"),
+    ],
+    user_text,
+  )
+}
+
+fn solve_btn(user_click, btn_text, help_text) {
+  h.button(
+    [
+      a.disabled(case help_text {
+        Ok(_) -> False
+        Error(_) -> True
+      }),
+      a.style("padding", "5px"),
+      a.style("margin", "5px"),
+      event.on_click(user_click),
+    ],
+    [h.text(btn_text)],
+  )
+}
+
+fn init_day(example: String) {
+  shared.Day(
+    input: example,
+    help_text: Ok("paste input here"),
+    part_a: shared.StuffFor(problem: None, answer: None, on_tick_index: 0),
+    part_b: shared.StuffFor(problem: None, answer: None, on_tick_index: 0),
+  )
 }
 
 fn update_day(
@@ -336,142 +508,4 @@ fn aol_solve_b(
         }
       }
   }
-}
-
-fn view(model: Model) {
-  h.main([], [
-    problem(
-      "Day 3",
-      solve_btn(
-        Day3(UserClickProblem(A)),
-        "Count tree squares",
-        model.day_3.help_text,
-      ),
-      model.day_3.part_a.answer,
-      sln3.viz_a(model.day_3.part_a.problem),
-      solve_btn(
-        Day3(UserClickProblem(B)),
-        "Count tree squares, including rotated",
-        model.day_3.help_text,
-      ),
-      model.day_3.part_b.answer,
-      sln3.viz_b(model.day_3.part_b.problem),
-      model.day_3.help_text,
-      problem_input(fn(s) { Day3(UserInputProblem(s)) }, model.day_3.input),
-    ),
-    problem(
-      "Day 2",
-      solve_btn(
-        Day2(UserClickProblem(A)),
-        "Find travel distance",
-        model.day_2.help_text,
-      ),
-      model.day_2.part_a.answer,
-      sln2.viz_a(model.day_2.part_a.problem),
-      solve_btn(
-        Day2(UserClickProblem(B)),
-        "Rearrange input to find longest travel distance",
-        model.day_2.help_text,
-      ),
-      model.day_2.part_b.answer,
-      sln2.viz_b(model.day_2.part_b.problem),
-      model.day_2.help_text,
-      problem_input(fn(s) { Day2(UserInputProblem(s)) }, model.day_2.input),
-    ),
-    problem(
-      "Day 1",
-      solve_btn(
-        Day1(UserClickProblem(A)),
-        "Most common IDs",
-        model.day_1.help_text,
-      ),
-      model.day_1.part_a.answer,
-      sln1.viz_1a(model.day_1.part_a.problem),
-      solve_btn(
-        Day1(UserClickProblem(B)),
-        "Least common IDs",
-        model.day_1.help_text,
-      ),
-      model.day_1.part_b.answer,
-      sln1.viz_1b(model.day_1.part_b.problem),
-      model.day_1.help_text,
-      problem_input(fn(s) { Day1(UserInputProblem(s)) }, model.day_1.input),
-    ),
-  ])
-}
-
-fn problem(
-  day,
-  button_a,
-  answer_a,
-  viz_a,
-  button_b,
-  answer_b,
-  viz_b,
-  help_text,
-  input,
-) {
-  let day_id = string.replace(day, " ", "-")
-  h.div([a.style("min-height", "450px")], [
-    h.h3([], [
-      h.a([a.id(day_id), a.href("#" <> day_id)], [h.text(day)]),
-    ]),
-    h.div([], [
-      case help_text {
-        Ok(help_text) -> h.text(help_text)
-        // might make this red later
-        Error(help_text) -> h.text(help_text)
-      },
-    ]),
-    h.div([a.style("display", "flex"), a.style("flex-wrap", "wrap")], [
-      input,
-      one_problem(button_a, answer_a, viz_a),
-      one_problem(button_b, answer_b, viz_b),
-    ]),
-  ])
-}
-
-fn one_problem(btn, txt, viz) {
-  h.div(
-    [
-      a.style("width", "500px"),
-      a.style("padding", "10px"),
-    ],
-    [
-      h.div([], [
-        btn,
-        case txt {
-          Some(txt) -> h.span([], [h.text(txt)])
-          None -> element.none()
-        },
-      ]),
-      viz,
-    ],
-  )
-}
-
-fn problem_input(user_type, user_text) {
-  h.textarea(
-    [
-      event.on_input(user_type),
-      a.style("width", "100px"),
-      a.style("height", "200px"),
-    ],
-    user_text,
-  )
-}
-
-fn solve_btn(user_click, btn_text, help_text) {
-  h.button(
-    [
-      a.disabled(case help_text {
-        Ok(_) -> False
-        Error(_) -> True
-      }),
-      a.style("padding", "5px"),
-      a.style("margin", "5px"),
-      event.on_click(user_click),
-    ],
-    [h.text(btn_text)],
-  )
 }
