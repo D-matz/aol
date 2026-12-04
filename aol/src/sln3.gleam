@@ -196,16 +196,20 @@ pub fn solve_b(problem: ProblemB) {
         Ok(try_opposite) -> {
           let #(bottom_left, top_right) =
             other_two_corners(top_left, try_opposite)
-          case top_right.y <. 0.0 {
-            // looking at this, don't need to continue as corner will only swing lower below zero
+
+          // these are off the forest square and impossible,
+          // let's just skip showing them
+          // I think also could say once top right y < 0 can go on to next row or something clever, but trickier
+          case
+            bottom_left.x <. 0.0
+            || bottom_left.y >. problem.max_y
+            || top_right.y <. 0.0
+            || top_right.x >. problem.max_x
+            || try_opposite.x >. problem.max_x
+            || try_opposite.y >. problem.max_y
+          {
             True ->
-              solve_b(
-                ProblemB(
-                  ..problem,
-                  possible_starting_trees: rest,
-                  try_opposite: None,
-                ),
-              )
+              solve_b(ProblemB(..problem, try_opposite: Some(try_opposite)))
             False -> {
               let try_square =
                 SquareB(
