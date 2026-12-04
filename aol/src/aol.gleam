@@ -110,7 +110,7 @@ fn view(model: Model) {
       "Day 4",
       solve_btn(
         Day4(UserClickProblem(A)),
-        "Total tiles needed for repeat",
+        "Total tiles needed for repeats",
         model.day_4.help_text,
       ),
       model.day_4.part_a.answer,
