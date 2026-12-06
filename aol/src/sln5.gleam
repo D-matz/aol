@@ -66,7 +66,7 @@ pub type Op {
 
 fn new_problem_and_tick_a(btns: List(Op)) {
   let num_ops = list.length(btns)
-  let tick_duration_ms = int.min(6000 / num_ops, 2000)
+  let tick_duration_ms = int.min(16_000 / num_ops, 2000)
   #(
     Some(ProblemA(
       have_explored: dict.new() |> dict.insert(0, 0),
@@ -279,11 +279,31 @@ fn parse_int_ok(n) {
   num
 }
 
+fn num_list(elt) {
+  h.p(
+    [
+      a.style("display", "flex"),
+      a.style("gap", "3px"),
+      a.style("overflow", "auto"),
+      a.style("white-space", "nowrap"),
+      a.style("height", "50px"),
+    ],
+    elt,
+  )
+}
+
 pub fn viz_a(problem: Option(ProblemA)) {
   case problem {
     None -> element.none()
     Some(problem) ->
       h.div([], [
+        num_list([
+          h.text("to explore:"),
+          ..problem.to_explore
+          |> list.map(fn(num) {
+            span_for_num_steps(num.num, num.steps_to_get_there)
+          })
+        ]),
         h.div(
           [
             a.style(
@@ -293,42 +313,97 @@ pub fn viz_a(problem: Option(ProblemA)) {
             a.style("background-size", "cover"),
             a.style("width", "300px"),
             a.style("height", "220px"),
+            a.style("display", "flex"),
+            a.style("flex-direction", "row-reverse"),
           ],
-          [],
+          [
+            h.div(
+              [
+                a.style("padding-top", "30px"),
+                a.style("width", "95px"),
+                a.style("display", "flex"),
+                a.style("flex-direction", "column"),
+                a.style("align-items", "center"),
+              ],
+              {
+                let first_btn = case problem.remaining_btns_to_push {
+                  [] -> None
+                  [first, ..] -> Some(first)
+                }
+                list.map(problem.btns, fn(btn) {
+                  h.button(
+                    [
+                      a.style("width", "40px"),
+                      a.style("font-size", "0.7em"),
+                      a.style("padding", "0px"),
+                      case first_btn == Some(btn) {
+                        True -> a.style("filter", "brightness(0.6)")
+                        False -> a.none()
+                      },
+                    ],
+                    [btn |> btn_to_string |> h.text],
+                  )
+                })
+              },
+            ),
+            h.div(
+              [
+                a.style("flex", "1"),
+                a.style("display", "flex"),
+                a.style("align-items", "center"),
+                a.style("justify-content", "center"),
+              ],
+              [
+                h.span([a.style("font-size", "4em")], [
+                  case problem.microwaving {
+                    Some(microwaving) ->
+                      span_for_num_steps(
+                        microwaving.num,
+                        microwaving.steps_to_get_there,
+                      )
+                    None -> element.none()
+                  },
+                ]),
+              ],
+            ),
+          ],
         ),
-        h.text("have: "),
-        h.div(
-          [],
-          problem.have_explored
-            |> dict.to_list
-            |> list.map(fn(n) {
-              h.span([], [
-                h.text(int.to_string(n.0) <> ","),
-              ])
-            }),
-        ),
-        h.p([], [
-          case problem.microwaving {
-            Some(microwaving) ->
-              h.text("microwaving " <> int.to_string(microwaving.num))
-            None -> h.text("microwaving none")
-          },
-        ]),
-        h.text("to explore: "),
-        h.p([], [
-          problem.to_explore
-          |> list.map(fn(num) {
-            "("
-            <> num.num |> int.to_string
-            <> ","
-            <> int.to_string(num.steps_to_get_there)
-            <> ")"
-          })
-          |> string.join(" ")
-          |> h.text,
+        num_list([
+          h.text("have:"),
+          ..problem.have_explored
+          |> dict.to_list
+          |> list.map(fn(n) { span_for_num_steps(n.0, n.1) })
         ]),
       ])
   }
+}
+
+fn span_for_num_steps(num: Int, steps_to_get_there: Int) -> element.Element(a) {
+  h.span(
+    [
+      a.style("color", case steps_to_get_there {
+        0 -> "#0000FF"
+        1 -> "#166534"
+        2 -> "#A66A00"
+        3 -> "#B91C1C"
+        _ -> "black"
+      }),
+    ],
+    [num |> int.to_string |> h.text],
+  )
+}
+
+fn btn_to_string(op: Op) -> String {
+  "["
+  <> case op {
+    Append(num:) -> int.to_string(num)
+    Multiply(num:) -> "*" <> int.to_string(num)
+    Divide(num:) -> "/" <> int.to_string(num)
+    Replace(each:, with:) -> each <> "->" <> with
+    Octal -> "oct"
+    Backspace -> "bksp"
+  }
+  <> "]"
 }
 
 pub fn viz_b(problem: Option(ProblemB)) {
