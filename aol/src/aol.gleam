@@ -12,6 +12,7 @@ import sln1
 import sln2
 import sln3
 import sln4
+import sln5
 import tick
 
 pub fn main() {
@@ -28,6 +29,7 @@ fn init(_) {
       init_day(sln2.example),
       init_day(sln3.example),
       init_day(sln4.example),
+      init_day(sln5.example),
     )
   #(model, effect.none())
 }
@@ -38,6 +40,7 @@ type Model {
     day_2: shared.Day(sln2.Problem, sln2.Problem),
     day_3: shared.Day(sln3.ProblemA, sln3.ProblemB),
     day_4: shared.Day(sln4.Problem, sln4.Problem),
+    day_5: shared.Day(sln5.ProblemA, sln5.ProblemB),
   )
 }
 
@@ -46,6 +49,7 @@ type Message {
   Day2(ProblemMessage)
   Day3(ProblemMessage)
   Day4(ProblemMessage)
+  Day5(ProblemMessage)
 }
 
 type ProblemMessage {
@@ -101,11 +105,39 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
         day_msg: Day4,
         update_day: fn(model, day_4) { Model(..model, day_4:) },
       )
+    Day5(message) ->
+      update_day(
+        day_stuff: sln5.sln,
+        model:,
+        message:,
+        day: model.day_5,
+        day_msg: Day5,
+        update_day: fn(model, day_5) { Model(..model, day_5:) },
+      )
   }
 }
 
 fn view(model: Model) {
   h.main([], [
+    problem(
+      "Day 5",
+      solve_btn(
+        Day5(UserClickProblem(A)),
+        "Numbers reachable in 3 button presses",
+        model.day_5.help_text,
+      ),
+      model.day_5.part_a.answer,
+      sln5.viz_a(model.day_5.part_a.problem),
+      solve_btn(
+        Day5(UserClickProblem(B)),
+        "Reachable numbers <= 9999",
+        model.day_5.help_text,
+      ),
+      model.day_5.part_b.answer,
+      sln5.viz_b(model.day_5.part_b.problem),
+      model.day_5.help_text,
+      problem_input(fn(s) { Day1(UserInputProblem(s)) }, model.day_5.input),
+    ),
     problem(
       "Day 4",
       solve_btn(
@@ -223,7 +255,7 @@ fn one_problem(btn, txt, viz) {
     [
       a.style("width", "500px"),
       a.style("padding", "10px"),
-      a.style("min-height", "285px")
+      a.style("min-height", "285px"),
     ],
     [
       h.div([], [

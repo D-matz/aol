@@ -4,8 +4,11 @@ import gleam/io
 import gleam/list
 import gleam/set.{type Set}
 import gleam/string
+import gleam/time/duration
+import gleam/time/timestamp
 
 pub fn main() {
+  let start = timestamp.system_time()
   let btns =
     input
     |> string.split(" ")
@@ -24,8 +27,13 @@ pub fn main() {
           }
       }
     })
+  let parsed = timestamp.system_time()
   let previous_reachable = set.new() |> set.insert(0)
   echo try_pushing_btns(previous_reachable, set.new(), btns)
+  let done = timestamp.system_time()
+  echo timestamp.difference(start, parsed) |> duration.to_milliseconds
+  echo timestamp.difference(parsed, done) |> duration.to_milliseconds
+  echo timestamp.difference(start, done) |> duration.to_milliseconds
 }
 
 fn try_pushing_btns(
