@@ -35,6 +35,22 @@ pub type ProblemA {
   )
 }
 
+// b is actually much simpler for this
+// because we made a complicated because we care in a about number of steps to element, and wanted to do it in fewer ticks
+// whereas for b number of steps to num doesnt matter
+pub type ProblemB {
+  ProblemB(
+    have_explored: Set(Int),
+    microwaving: Int,
+    to_explore: List(Int),
+    btns: List(Op),
+    // to show
+    remaining_btns_to_push: List(Op),
+    // does tick duration need to be part of problem? could probably go in day instead
+    tick_duration_ms: Int,
+  )
+}
+
 pub type ReachedRecently {
   ReachedRecently(num: Int, steps_to_get_there: Int)
 }
@@ -64,8 +80,20 @@ fn new_problem_and_tick_a(btns: List(Op)) {
   )
 }
 
-fn new_problem_and_tick_b(input) {
-  todo as "a"
+fn new_problem_and_tick_b(btns: List(Op)) {
+  let num_ops = list.length(btns)
+  let tick_duration_ms = int.min(100 / num_ops, 2000)
+  #(
+    Some(ProblemB(
+      have_explored: set.new(),
+      microwaving: 0,
+      to_explore: [],
+      btns:,
+      remaining_btns_to_push: btns,
+      tick_duration_ms:,
+    )),
+    tick_duration_ms,
+  )
 }
 
 fn parse(input) {
@@ -179,41 +207,58 @@ fn solve_a(problem: ProblemA) {
           Error({
             let microwaving = Some(first_explore_num)
             ProblemA(..problem, to_explore:, microwaving:)
-            // // still need to check if this guy is worth exploring
-            // // because we 
-            //   problem.have_explored |> dict.get(first_explore_num.num)
-            // {
-            //   Error(_) -> True
-            //   Ok(have_steps_for_num) ->
-            //     first_explore_num.steps_to_get_there < have_steps_for_num
-            // }
-            // let have_explored = case need_to_insert_in_have_explored {
-            //   True ->
-            //     problem.have_explored
-            //     |> dict.insert(
-            //       first_explore_num.num,
-            //       first_explore_num.steps_to_get_there,
-            //     )
-            //   False -> problem.have_explored
-            // }
-            // let problem = ProblemA(..problem, have_explored:)
-            // let need_to_explore =
-            //   need_to_insert_in_have_explored
-            //   && first_explore_num.steps_to_get_there != 3
-            // case need_to_explore {
-            //   False -> problem
-            //   True -> {
-            //     let microwaving = Some(first_explore_num)
-            //     ProblemA(..problem, microwaving:)
-            //   }
-            // }
           })
       }
   }
 }
 
-fn solve_b(x) {
-  todo as "b"
+fn solve_b(problem: ProblemB) {
+  case problem.remaining_btns_to_push {
+    [] ->
+      case problem.to_explore {
+        [] ->
+          Ok(
+            "answer: "
+            <> problem.have_explored
+            |> set.fold(from: 0, with: int.add)
+            |> int.to_string,
+          )
+        [first_explore, ..rest_explore] ->
+          Error(
+            ProblemB(
+              ..problem,
+              remaining_btns_to_push: problem.btns,
+              microwaving: first_explore,
+              to_explore: rest_explore,
+            ),
+          )
+      }
+    [first_btn, ..rest_btn] ->
+      Error({
+        let num = run_operation(problem.microwaving, first_btn)
+        let to_explore = case
+          num > 9999 || problem.have_explored |> set.contains(num)
+        {
+          True -> problem.to_explore
+          False ->
+            case problem.to_explore |> list.find(fn(x) { x == num }) {
+              Ok(_) -> problem.to_explore
+              Error(_) -> [num, ..problem.to_explore]
+            }
+        }
+        let have_explored = case num > 9999 {
+          True -> problem.have_explored
+          False -> problem.have_explored |> set.insert(num)
+        }
+        let remaining_btns_to_push = rest_btn
+        ProblemB(
+          ..problem,
+          have_explored:,
+          remaining_btns_to_push:,
+          to_explore:,
+        )
+      })
+  }
 }
 
 fn run_operation(previous: Int, btn: Op) -> Int {
@@ -239,6 +284,18 @@ pub fn viz_a(problem: Option(ProblemA)) {
     None -> element.none()
     Some(problem) ->
       h.div([], [
+        h.div(
+          [
+            a.style(
+              "background-image",
+              "url(https://correctarity.com/static/microwave.png)",
+            ),
+            a.style("background-size", "cover"),
+            a.style("width", "300px"),
+            a.style("height", "220px"),
+          ],
+          [],
+        ),
         h.text("have: "),
         h.div(
           [],
@@ -274,12 +331,45 @@ pub fn viz_a(problem: Option(ProblemA)) {
   }
 }
 
-pub fn viz_b(problem) {
-  h.text("b todo")
+pub fn viz_b(problem: Option(ProblemB)) {
+  case problem {
+    None -> element.none()
+    Some(problem) ->
+      h.div([], [
+        h.p([], [
+          problem.have_explored |> set.size |> int.to_string |> h.text,
+        ]),
+        h.p([], [
+          problem.to_explore |> list.length |> int.to_string |> h.text,
+        ]),
+        h.p([], [h.text(string.inspect(problem.remaining_btns_to_push))]),
+        h.text("have: "),
+        h.div(
+          [],
+          problem.have_explored
+            |> set.to_list
+            |> list.map(fn(n) {
+              h.span([], [
+                h.text(int.to_string(n) <> ","),
+              ])
+            }),
+        ),
+        case problem.to_explore {
+          [] -> element.none()
+          [first_explore, ..rest_explore] -> {
+            h.div([], [
+              h.p([], [h.text("microwaving: " <> int.to_string(first_explore))]),
+              h.text(
+                "to explore: "
+                <> rest_explore
+                |> list.map(int.to_string)
+                |> string.join(","),
+              ),
+            ])
+          }
+        },
+      ])
+  }
 }
 
 pub const example = "[9] [*9] [/2] [1->9] [oct] [bksp]"
-
-pub type ProblemB {
-  ProblemB
-}
