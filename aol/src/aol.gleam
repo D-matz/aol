@@ -136,7 +136,7 @@ fn view(model: Model) {
       model.day_5.part_b.answer,
       sln5.viz_b(model.day_5.part_b.problem),
       model.day_5.help_text,
-      problem_input(fn(s) { Day1(UserInputProblem(s)) }, model.day_5.input),
+      problem_input(fn(s) { Day5(UserInputProblem(s)) }, model.day_5.input),
     ),
     problem(
       "Day 4",
