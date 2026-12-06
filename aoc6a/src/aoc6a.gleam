@@ -21,5 +21,16 @@ pub fn main() {
       #(num, to)
     })
     |> dict.from_list
-    |> echo
+  let connections =
+    dict.fold(
+      from: connections,
+      over: connections,
+      with: fn(outer_acc, num, to) {
+        list.fold(from: outer_acc, over: to, with: fn(inner_acc, goes_to) {
+          let assert Ok(have) = inner_acc |> dict.get(num)
+          inner_acc |> dict.insert(goes_to, [num, ..have])
+        })
+      },
+    )
+  echo connections
 }
