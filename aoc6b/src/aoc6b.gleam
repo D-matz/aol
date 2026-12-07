@@ -8,7 +8,7 @@ import gleam/string
 
 pub fn main() {
   let connections =
-    input
+    input_a
     |> string.split("\n")
     |> list.fold(from: dict.new(), with: fn(acc, line) {
       let assert Ok(#(num, rest)) = line |> string.split_once("-")
@@ -34,6 +34,7 @@ pub fn main() {
   // so we say ok translate x/y for point 1, rotate for point 2, and possibly flip for point 3
 
   let grid = to_grid(connections)
+  echo grid
 }
 
 fn to_grid(with connections: Dict(String, List(String))) {
@@ -57,6 +58,7 @@ fn go_to_next_corner(
   at coords: Point,
   going direction: Angle,
 ) {
+  io.println("key " <> old_key)
   let assert Ok([touches_a, touches_b]) = connections |> dict.get(old_key)
   let next_key = case connections |> dict.get(touches_a) {
     Error(_) -> panic
@@ -71,7 +73,7 @@ fn go_to_next_corner(
   }
   let connections = connections |> explored(old_key)
   let coords = next_coord(coords, direction)
-  echo coords
+  //  echo coords
   case next_key.1 {
     Edge ->
       go_to_next_corner(
@@ -96,27 +98,32 @@ fn turn_corner(
   at coords: Point,
   going direction: Angle,
 ) {
+  io.println("key " <> old_key)
   // echo old_key
   // io.println("turn_corner")
   let assert Ok([touches]) = connections |> dict.get(old_key)
-  let next_key = case connections |> dict.get(touches) {
+  case connections |> dict.get(touches) {
     Error(_) -> panic
-    Ok([_, _, _]) -> touches
-    _ -> {
-      panic
+    Ok([_, _, _]) -> {
+      let connections = connections |> explored(old_key)
+      let direction = next_angle(direction)
+      let coords = next_coord(coords, direction)
+      echo "corner"
+      //  echo coords
+      go_to_next_corner(
+        with: connections,
+        from: touches,
+        at: coords,
+        going: direction,
+      )
     }
+    Ok([a, b]) -> {
+      echo a
+      echo b
+      touches
+    }
+    _ -> panic
   }
-  let connections = connections |> explored(old_key)
-  let coords = next_coord(coords, direction)
-  echo "corner"
-  echo coords
-  let direction = next_angle(direction)
-  go_to_next_corner(
-    with: connections,
-    from: next_key,
-    at: coords,
-    going: direction,
-  )
 }
 
 type Key {
@@ -164,15 +171,16 @@ fn explored(with connections: Dict(String, List(String)), explore key: String) {
   })
 }
 
-// const input =
-//   "7-8
-// 6-9,8
-// 1-4,6
-// 5-7,6,2
-// 9-2,4
-// 3-1
-// 8-3"
 const input =
+  "7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3"
+
+const input_a =
   "795-83
 1662-404,1571
 952-1128,1047,839
