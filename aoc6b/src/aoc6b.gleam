@@ -8,7 +8,7 @@ import gleam/string
 
 pub fn main() {
   let connections =
-    input_a
+    input_b
     |> string.split("\n")
     |> list.fold(from: dict.new(), with: fn(acc, line) {
       let assert Ok(#(num, rest)) = line |> string.split_once("-")
@@ -58,7 +58,8 @@ fn go_to_next_corner(
   at coords: Point,
   going direction: Angle,
 ) {
-  io.println("key " <> old_key)
+  echo old_key
+  //io.println("key " <> old_key)
   let assert Ok([touches_a, touches_b]) = connections |> dict.get(old_key)
   let next_key = case connections |> dict.get(touches_a) {
     Error(_) -> panic
@@ -98,17 +99,18 @@ fn turn_corner(
   at coords: Point,
   going direction: Angle,
 ) {
-  io.println("key " <> old_key)
-  // echo old_key
-  // io.println("turn_corner")
+ // echo #(dict.size(connections))
+//  io.println("key " <> old_key)
+  echo old_key
+   io.println("turn_corner")
   let assert Ok([touches]) = connections |> dict.get(old_key)
+  echo touches
   case connections |> dict.get(touches) {
     Error(_) -> panic
     Ok([_, _, _]) -> {
       let connections = connections |> explored(old_key)
       let direction = next_angle(direction)
       let coords = next_coord(coords, direction)
-      echo "corner"
       //  echo coords
       go_to_next_corner(
         with: connections,
@@ -118,9 +120,9 @@ fn turn_corner(
       )
     }
     Ok([a, b]) -> {
-      echo a
-      echo b
-      touches
+      // echo a
+      // echo b
+      // touches
     }
     _ -> panic
   }
@@ -162,23 +164,58 @@ fn next_coord(point: Point, angle: Angle) {
 
 fn explored(with connections: Dict(String, List(String)), explore key: String) {
   let assert Ok(touches) = connections |> dict.get(key)
+  // echo touches
+  // echo "cut out " <> key
   connections
   |> dict.delete(key)
   |> list.fold(over: touches, with: fn(acc, touch) {
     let assert Ok(adj_key_touches) = acc |> dict.get(touch)
+    // echo adj_key_touches
     let adj_key_touches = adj_key_touches |> list.filter(fn(n) { n != key })
+    // echo adj_key_touches
     acc |> dict.insert(touch, adj_key_touches)
   })
 }
 
-const input =
-  "7-8
-6-9,8
-1-4,6
-5-7,6,2
-9-2,4
-3-1
-8-3"
+// const input =
+//   "7-8
+// 6-9,8
+// 1-4,6
+// 5-7,6,2
+// 9-2,4
+// 3-1
+// 8-3"
+
+const input_b = "1-2,6
+2-3,7
+3-4,8
+4-5,9
+5-10
+6-7,11
+7-8,12
+8-9,13
+9-10,14
+10-15
+11-12,16
+12-13,17
+13-14,18
+14-15,19
+15-20
+16-17,21
+17-18,22
+18-19,23
+19-20,24
+20-25
+21-22
+22-23
+23-24
+24-25"
+
+// 1  2  3  4  5
+// 6  7  8  9  10
+// 11 12 13 14 15
+// 16 17 18 19 20
+// 21 22 23 24 25
 
 const input_a =
   "795-83
