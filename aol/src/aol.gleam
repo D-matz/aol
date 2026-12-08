@@ -13,6 +13,7 @@ import sln2
 import sln3
 import sln4
 import sln5
+import sln5_custom
 import tick
 
 pub fn main() {
@@ -30,6 +31,7 @@ fn init(_) {
       init_day(sln3.example),
       init_day(sln4.example),
       init_day(sln5.example),
+      sln5_custom.new(),
     )
   #(model, effect.none())
 }
@@ -41,6 +43,7 @@ type Model {
     day_3: shared.Day(sln3.ProblemA, sln3.ProblemB),
     day_4: shared.Day(sln4.Problem, sln4.Problem),
     day_5: shared.Day(sln5.ProblemA, sln5.ProblemB),
+    day_5_bonus: sln5_custom.Model,
   )
 }
 
@@ -50,6 +53,7 @@ type Message {
   Day3(ProblemMessage)
   Day4(ProblemMessage)
   Day5(ProblemMessage)
+  Day5Bonus(sln5_custom.Message)
 }
 
 type ProblemMessage {
@@ -114,6 +118,11 @@ fn update(model: Model, message: Message) -> #(Model, effect.Effect(Message)) {
         day_msg: Day5,
         update_day: fn(model, day_5) { Model(..model, day_5:) },
       )
+    Day5Bonus(message) -> {
+      let day_5_bonus = sln5_custom.update(model.day_5_bonus, message)
+      let model = Model(..model, day_5_bonus:)
+      #(model, effect.none())
+    }
   }
 }
 
@@ -138,6 +147,29 @@ fn view(model: Model) {
       model.day_5.help_text,
       problem_input(fn(s) { Day5(UserInputProblem(s)) }, model.day_5.input),
     ),
+    h.div([a.style("min-height", "450px")], [
+      h.h3([], [
+        h.a([a.id("5-bonus"), a.href("#5-bonus")], [h.text("bonus microwave")]),
+      ]),
+      h.div([], [
+        case model.day_5_bonus.help_text {
+          Ok(help_text) -> h.text(help_text)
+          // might make this red later
+          Error(help_text) -> h.text(help_text)
+        },
+      ]),
+      h.div([a.style("display", "flex"), a.style("flex-wrap", "wrap")], [
+        problem_input(
+          fn(s) { Day5Bonus(sln5_custom.UserTypedInput(s)) },
+          model.day_5_bonus.input,
+        ),
+        one_problem(
+          element.none(),
+          None,
+          sln5_custom.viz(model.day_5_bonus) |> element.map(Day5Bonus),
+        ),
+      ]),
+    ]),
     problem(
       "Day 4",
       solve_btn(
