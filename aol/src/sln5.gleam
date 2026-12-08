@@ -1,5 +1,4 @@
 import gleam/dict.{type Dict}
-import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -42,7 +41,7 @@ pub type ProblemB {
   ProblemB(
     have_explored: Set(Int),
     microwaving: Int,
-    to_explore: List(Int),
+    to_explore: Set(Int),
     btns: List(Op),
     // to show
     remaining_btns_to_push: List(Op),
@@ -87,7 +86,7 @@ fn new_problem_and_tick_b(btns: List(Op)) {
     Some(ProblemB(
       have_explored: set.new(),
       microwaving: 0,
-      to_explore: [],
+      to_explore: set.new(),
       btns:,
       remaining_btns_to_push: btns,
       tick_duration_ms:,
@@ -96,7 +95,7 @@ fn new_problem_and_tick_b(btns: List(Op)) {
   )
 }
 
-fn parse(input) {
+pub fn parse(input) {
   input
   |> string.split(" ")
   |> list.map(fn(btn) {
@@ -136,7 +135,6 @@ fn parse(input) {
     }
   })
   |> result.all
-  |> echo
 }
 
 // show ticks by: each number to explore -> each button
@@ -215,7 +213,7 @@ fn solve_a(problem: ProblemA) {
 fn solve_b(problem: ProblemB) {
   case problem.remaining_btns_to_push {
     [] ->
-      case problem.to_explore {
+      case set.to_list(problem.to_explore) {
         [] ->
           Ok(
             "answer: "
@@ -229,7 +227,7 @@ fn solve_b(problem: ProblemB) {
               ..problem,
               remaining_btns_to_push: problem.btns,
               microwaving: first_explore,
-              to_explore: rest_explore,
+              to_explore: set.from_list(rest_explore),
             ),
           )
       }
@@ -240,11 +238,7 @@ fn solve_b(problem: ProblemB) {
           num > 9999 || problem.have_explored |> set.contains(num)
         {
           True -> problem.to_explore
-          False ->
-            case problem.to_explore |> list.find(fn(x) { x == num }) {
-              Ok(_) -> problem.to_explore
-              Error(_) -> [num, ..problem.to_explore]
-            }
+          False -> problem.to_explore |> set.insert(num)
         }
         let have_explored = case num > 9999 {
           True -> problem.have_explored
@@ -261,7 +255,7 @@ fn solve_b(problem: ProblemB) {
   }
 }
 
-fn run_operation(previous: Int, btn: Op) -> Int {
+pub fn run_operation(previous: Int, btn: Op) -> Int {
   case btn {
     Append(num:) -> { previous * 10 } + num
     Multiply(num:) -> previous * num
@@ -279,7 +273,7 @@ fn parse_int_ok(n) {
   num
 }
 
-fn num_list(elt) {
+pub fn num_list(elt) {
   h.p(
     [
       a.style("display", "flex"),
@@ -374,8 +368,22 @@ pub fn viz_a(problem: Option(ProblemA)) {
           |> dict.to_list
           |> list.map(fn(n) { span_for_num_steps(n.0, n.1) })
         ]),
+        h.p([], [
+          h.text("steps required: "),
+          color_example("#0000FF", "Blue - 0"),
+          h.text("; "),
+          color_example("#166534", "Green - 1"),
+          h.text("; "),
+          color_example("#A66A00", "Brown - 2"),
+          h.text("; "),
+          color_example("#B91C1C", "Red - 3"),
+        ]),
       ])
   }
+}
+
+fn color_example(color: String, text: String) -> element.Element(a) {
+  h.span([a.style("color", color)], [h.text(text)])
 }
 
 fn span_for_num_steps(num: Int, steps_to_get_there: Int) -> element.Element(a) {
@@ -393,7 +401,7 @@ fn span_for_num_steps(num: Int, steps_to_get_there: Int) -> element.Element(a) {
   )
 }
 
-fn btn_to_string(op: Op) -> String {
+pub fn btn_to_string(op: Op) -> String {
   "["
   <> case op {
     Append(num:) -> int.to_string(num)
@@ -411,38 +419,96 @@ pub fn viz_b(problem: Option(ProblemB)) {
     None -> element.none()
     Some(problem) ->
       h.div([], [
-        h.p([], [
-          problem.have_explored |> set.size |> int.to_string |> h.text,
+        num_list([
+          h.text(
+            [
+              "to explore:",
+              ..problem.to_explore
+              |> set.to_list
+              |> list.map(int.to_string)
+            ]
+            |> string.join(" "),
+          ),
         ]),
         h.p([], [
-          problem.to_explore |> list.length |> int.to_string |> h.text,
+          h.text(
+            "left to explore count: "
+            <> int.to_string(set.size(problem.to_explore)),
+          ),
         ]),
-        h.p([], [h.text(string.inspect(problem.remaining_btns_to_push))]),
-        h.text("have: "),
         h.div(
-          [],
-          problem.have_explored
-            |> set.to_list
-            |> list.map(fn(n) {
-              h.span([], [
-                h.text(int.to_string(n) <> ","),
-              ])
-            }),
+          [
+            a.style(
+              "background-image",
+              "url(https://correctarity.com/static/microwave.png)",
+            ),
+            a.style("background-size", "cover"),
+            a.style("width", "300px"),
+            a.style("height", "220px"),
+            a.style("display", "flex"),
+            a.style("flex-direction", "row-reverse"),
+          ],
+          [
+            h.div(
+              [
+                a.style("padding-top", "30px"),
+                a.style("width", "95px"),
+                a.style("display", "flex"),
+                a.style("flex-direction", "column"),
+                a.style("align-items", "center"),
+              ],
+              {
+                let first_btn = case problem.remaining_btns_to_push {
+                  [] -> None
+                  [first, ..] -> Some(first)
+                }
+                list.map(problem.btns, fn(btn) {
+                  h.button(
+                    [
+                      a.style("width", "40px"),
+                      a.style("font-size", "0.7em"),
+                      a.style("padding", "0px"),
+                      case first_btn == Some(btn) {
+                        True -> a.style("filter", "brightness(0.6)")
+                        False -> a.none()
+                      },
+                    ],
+                    [btn |> btn_to_string |> h.text],
+                  )
+                })
+              },
+            ),
+            h.div(
+              [
+                a.style("flex", "1"),
+                a.style("display", "flex"),
+                a.style("align-items", "center"),
+                a.style("justify-content", "center"),
+              ],
+              [
+                h.span([a.style("font-size", "4em")], [
+                  problem.microwaving |> int.to_string |> h.text,
+                ]),
+              ],
+            ),
+          ],
         ),
-        case problem.to_explore {
-          [] -> element.none()
-          [first_explore, ..rest_explore] -> {
-            h.div([], [
-              h.p([], [h.text("microwaving: " <> int.to_string(first_explore))]),
-              h.text(
-                "to explore: "
-                <> rest_explore
-                |> list.map(int.to_string)
-                |> string.join(","),
-              ),
-            ])
-          }
-        },
+        num_list([
+          h.text(
+            [
+              "have:",
+              ..problem.have_explored
+              |> set.to_list
+              |> list.map(int.to_string)
+            ]
+            |> string.join(" "),
+          ),
+        ]),
+        h.p([], [
+          h.text(
+            "have count: " <> int.to_string(set.size(problem.have_explored)),
+          ),
+        ]),
       ])
   }
 }
