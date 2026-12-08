@@ -8,7 +8,7 @@ import gleam/string
 
 pub fn main() {
   let connections =
-    input_b
+    input_a
     |> string.split("\n")
     |> list.fold(from: dict.new(), with: fn(acc, line) {
       let assert Ok(#(num, rest)) = line |> string.split_once("-")
@@ -34,7 +34,43 @@ pub fn main() {
   // so we say ok translate x/y for point 1, rotate for point 2, and possibly flip for point 3
 
   let grid = to_grid(connections)
-  echo grid
+  // echo grid
+  // int.range(from: 1, to: 26, with: Nil, run: fn(acc, n) {
+  //   let pt = Point(n % 5, n / 5)
+  //   echo pt
+  //   echo grid |> dict.get(pt)
+  //   Nil
+  // })
+  let pt = grid |> coords_for("1")
+  echo pt
+  echo grid |> coords_for("2")
+  let xd = 47 - pt.x
+  let yd = 30 - pt.y
+  echo #(xd, yd)
+  let grid =
+    grid
+    |> dict.to_list
+    |> list.map(fn(kv) {
+      let new_pt = Point(kv.0.x + xd, kv.0.y + yd)
+      #(new_pt, kv.1)
+    })
+    |> dict.from_list
+
+  echo grid |> coords_for("1")
+  echo grid |> coords_for("2")
+  echo grid |> coords_for("3")
+  echo grid |> coords_for("2026")
+}
+
+fn coords_for(grid: Dict(Point, String), string: String) {
+  let assert Ok(c) =
+    dict.fold(from: Error(Nil), over: grid, with: fn(acc, k, v) {
+      case v == string {
+        True -> Ok(k)
+        _ -> acc
+      }
+    })
+  c
 }
 
 fn to_grid(with connections: Dict(String, List(String))) {
@@ -49,7 +85,7 @@ fn to_grid(with connections: Dict(String, List(String))) {
           }
       }
     })
-  let connections = go_to_next_corner(connections, corner, Point(0, 0), Right)
+  go_to_next_corner(connections, corner, Point(0, 0), Right, "", dict.new())
 }
 
 fn go_to_next_corner(
@@ -57,38 +93,51 @@ fn go_to_next_corner(
   from old_key: String,
   at coords: Point,
   going direction: Angle,
+  annoyingly ignore_this_after_corner: String,
+  acc grid: Dict(Point, String),
 ) {
-  echo old_key
-  //io.println("key " <> old_key)
+  let grid = grid |> dict.insert(coords, old_key)
+
+  // io.println("on key " <> old_key)
   let assert Ok([touches_a, touches_b]) = connections |> dict.get(old_key)
-  let next_key = case connections |> dict.get(touches_a) {
+  // io.println("ignore " <> ignore_this_after_corner)
+  // echo connections |> dict.get(touches_a)
+  let #(next_key, kind, not_taken) = case connections |> dict.get(touches_a) {
     Error(_) -> panic
-    Ok([_, _, _]) -> #(touches_a, Edge)
-    Ok([_, _]) -> #(touches_a, Corner)
+    Ok([_, _, _]) if touches_a != ignore_this_after_corner -> #(
+      touches_a,
+      Edge,
+      touches_b,
+    )
+    Ok([_, _]) -> #(touches_a, Corner, touches_b)
     _ ->
       case connections |> dict.get(touches_b) {
-        Ok([_, _, _]) -> #(touches_b, Edge)
-        Ok([_, _]) -> #(touches_b, Corner)
+        Ok([_, _, _]) -> #(touches_b, Edge, touches_a)
+        Ok([_, _]) -> #(touches_b, Corner, touches_a)
         _ -> panic
       }
   }
   let connections = connections |> explored(old_key)
   let coords = next_coord(coords, direction)
   //  echo coords
-  case next_key.1 {
+  case kind {
     Edge ->
       go_to_next_corner(
         with: connections,
-        from: next_key.0,
+        from: next_key,
         at: coords,
         going: direction,
+        annoyingly: ignore_this_after_corner,
+        acc: grid,
       )
     Corner ->
       turn_corner(
         with: connections,
-        from: next_key.0,
+        from: next_key,
         at: coords,
         going: direction,
+        annoyingly: not_taken,
+        acc: grid,
       )
   }
 }
@@ -98,13 +147,16 @@ fn turn_corner(
   from old_key: String,
   at coords: Point,
   going direction: Angle,
+  annoyingly ignore_this_after_corner: String,
+  acc grid: Dict(Point, String),
 ) {
- // echo #(dict.size(connections))
-//  io.println("key " <> old_key)
-  echo old_key
-   io.println("turn_corner")
+  // echo #(dict.size(connections))
+  //  io.println("key " <> old_key)
+  // echo old_key
+  // io.println("turn_corner")
+  let grid = grid |> dict.insert(coords, old_key)
   let assert Ok([touches]) = connections |> dict.get(old_key)
-  echo touches
+  // echo touches
   case connections |> dict.get(touches) {
     Error(_) -> panic
     Ok([_, _, _]) -> {
@@ -117,12 +169,18 @@ fn turn_corner(
         from: touches,
         at: coords,
         going: direction,
+        annoyingly: ignore_this_after_corner,
+        acc: grid,
       )
     }
-    Ok([a, b]) -> {
-      // echo a
-      // echo b
-      // touches
+    Ok([_, _]) -> {
+      echo coords
+      let c1 = next_coord(coords, next_angle(direction))
+      let assert Ok([next]) = connections |> dict.get(old_key)
+      let c2 = next_coord(c1, next_angle(next_angle(direction)))
+      grid
+      |> dict.insert(c1, next)
+      |> dict.insert(c2, ignore_this_after_corner)
     }
     _ -> panic
   }
@@ -149,7 +207,7 @@ fn next_angle(angle) {
   }
 }
 
-type Point {
+pub type Point {
   Point(x: Int, y: Int)
 }
 
@@ -186,7 +244,8 @@ fn explored(with connections: Dict(String, List(String)), explore key: String) {
 // 3-1
 // 8-3"
 
-const input_b = "1-2,6
+const input_b =
+  "1-2,6
 2-3,7
 3-4,8
 4-5,9
