@@ -411,38 +411,92 @@ pub fn viz_b(problem: Option(ProblemB)) {
     None -> element.none()
     Some(problem) ->
       h.div([], [
-        h.p([], [
-          problem.have_explored |> set.size |> int.to_string |> h.text,
+        num_list([
+          h.text(
+            ["to explore:", ..list.map(problem.to_explore, int.to_string)]
+            |> string.join(" "),
+          ),
         ]),
         h.p([], [
-          problem.to_explore |> list.length |> int.to_string |> h.text,
+          h.text(
+            "left to explore count: "
+            <> int.to_string(list.length(problem.to_explore)),
+          ),
         ]),
-        h.p([], [h.text(string.inspect(problem.remaining_btns_to_push))]),
-        h.text("have: "),
         h.div(
-          [],
-          problem.have_explored
-            |> set.to_list
-            |> list.map(fn(n) {
-              h.span([], [
-                h.text(int.to_string(n) <> ","),
-              ])
-            }),
+          [
+            a.style(
+              "background-image",
+              "url(https://correctarity.com/static/microwave.png)",
+            ),
+            a.style("background-size", "cover"),
+            a.style("width", "300px"),
+            a.style("height", "220px"),
+            a.style("display", "flex"),
+            a.style("flex-direction", "row-reverse"),
+          ],
+          [
+            h.div(
+              [
+                a.style("padding-top", "30px"),
+                a.style("width", "95px"),
+                a.style("display", "flex"),
+                a.style("flex-direction", "column"),
+                a.style("align-items", "center"),
+              ],
+              {
+                let first_btn = case problem.remaining_btns_to_push {
+                  [] -> None
+                  [first, ..] -> Some(first)
+                }
+                list.map(problem.btns, fn(btn) {
+                  h.button(
+                    [
+                      a.style("width", "40px"),
+                      a.style("font-size", "0.7em"),
+                      a.style("padding", "0px"),
+                      case first_btn == Some(btn) {
+                        True -> a.style("filter", "brightness(0.6)")
+                        False -> a.none()
+                      },
+                    ],
+                    [btn |> btn_to_string |> h.text],
+                  )
+                })
+              },
+            ),
+            h.div(
+              [
+                a.style("flex", "1"),
+                a.style("display", "flex"),
+                a.style("align-items", "center"),
+                a.style("justify-content", "center"),
+              ],
+              [
+                h.span([a.style("font-size", "4em")], [
+                  problem.microwaving |> int.to_string |> h.text,
+                ]),
+              ],
+            ),
+          ],
         ),
-        case problem.to_explore {
-          [] -> element.none()
-          [first_explore, ..rest_explore] -> {
-            h.div([], [
-              h.p([], [h.text("microwaving: " <> int.to_string(first_explore))]),
-              h.text(
-                "to explore: "
-                <> rest_explore
-                |> list.map(int.to_string)
-                |> string.join(","),
-              ),
-            ])
-          }
-        },
+        num_list([
+          h.text(
+            [
+              "have:",
+              ..problem.have_explored
+              |> set.to_list
+              |> list.map(int.to_string)
+            ]
+            |> string.join(" "),
+          ),
+        ]),
+        h.p([], [
+          h.text(
+            "have count: "
+            <> int.to_string(set.size(problem.have_explored)),
+          ),
+        ]),
       ])
   }
 }
