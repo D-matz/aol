@@ -1,5 +1,4 @@
 import gleam/dict.{type Dict}
-import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -96,7 +95,7 @@ fn new_problem_and_tick_b(btns: List(Op)) {
   )
 }
 
-fn parse(input) {
+pub fn parse(input) {
   input
   |> string.split(" ")
   |> list.map(fn(btn) {
@@ -136,7 +135,6 @@ fn parse(input) {
     }
   })
   |> result.all
-  |> echo
 }
 
 // show ticks by: each number to explore -> each button
@@ -257,7 +255,7 @@ fn solve_b(problem: ProblemB) {
   }
 }
 
-fn run_operation(previous: Int, btn: Op) -> Int {
+pub fn run_operation(previous: Int, btn: Op) -> Int {
   case btn {
     Append(num:) -> { previous * 10 } + num
     Multiply(num:) -> previous * num
@@ -275,7 +273,7 @@ fn parse_int_ok(n) {
   num
 }
 
-fn num_list(elt) {
+pub fn num_list(elt) {
   h.p(
     [
       a.style("display", "flex"),
@@ -370,8 +368,22 @@ pub fn viz_a(problem: Option(ProblemA)) {
           |> dict.to_list
           |> list.map(fn(n) { span_for_num_steps(n.0, n.1) })
         ]),
+        h.p([], [
+          h.text("steps required: "),
+          color_example("#0000FF", "Blue - 0"),
+          h.text("; "),
+          color_example("#166534", "Green - 1"),
+          h.text("; "),
+          color_example("#A66A00", "Brown - 2"),
+          h.text("; "),
+          color_example("#B91C1C", "Red - 3"),
+        ]),
       ])
   }
+}
+
+fn color_example(color: String, text: String) -> element.Element(a) {
+  h.span([a.style("color", color)], [h.text(text)])
 }
 
 fn span_for_num_steps(num: Int, steps_to_get_there: Int) -> element.Element(a) {
@@ -389,7 +401,7 @@ fn span_for_num_steps(num: Int, steps_to_get_there: Int) -> element.Element(a) {
   )
 }
 
-fn btn_to_string(op: Op) -> String {
+pub fn btn_to_string(op: Op) -> String {
   "["
   <> case op {
     Append(num:) -> int.to_string(num)
