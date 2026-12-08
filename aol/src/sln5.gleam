@@ -42,7 +42,7 @@ pub type ProblemB {
   ProblemB(
     have_explored: Set(Int),
     microwaving: Int,
-    to_explore: List(Int),
+    to_explore: Set(Int),
     btns: List(Op),
     // to show
     remaining_btns_to_push: List(Op),
@@ -87,7 +87,7 @@ fn new_problem_and_tick_b(btns: List(Op)) {
     Some(ProblemB(
       have_explored: set.new(),
       microwaving: 0,
-      to_explore: [],
+      to_explore: set.new(),
       btns:,
       remaining_btns_to_push: btns,
       tick_duration_ms:,
@@ -215,7 +215,7 @@ fn solve_a(problem: ProblemA) {
 fn solve_b(problem: ProblemB) {
   case problem.remaining_btns_to_push {
     [] ->
-      case problem.to_explore {
+      case set.to_list(problem.to_explore) {
         [] ->
           Ok(
             "answer: "
@@ -229,7 +229,7 @@ fn solve_b(problem: ProblemB) {
               ..problem,
               remaining_btns_to_push: problem.btns,
               microwaving: first_explore,
-              to_explore: rest_explore,
+              to_explore: set.from_list(rest_explore),
             ),
           )
       }
@@ -240,11 +240,7 @@ fn solve_b(problem: ProblemB) {
           num > 9999 || problem.have_explored |> set.contains(num)
         {
           True -> problem.to_explore
-          False ->
-            case problem.to_explore |> list.find(fn(x) { x == num }) {
-              Ok(_) -> problem.to_explore
-              Error(_) -> [num, ..problem.to_explore]
-            }
+          False -> problem.to_explore |> set.insert(num)
         }
         let have_explored = case num > 9999 {
           True -> problem.have_explored
@@ -413,14 +409,19 @@ pub fn viz_b(problem: Option(ProblemB)) {
       h.div([], [
         num_list([
           h.text(
-            ["to explore:", ..list.map(problem.to_explore, int.to_string)]
+            [
+              "to explore:",
+              ..problem.to_explore
+              |> set.to_list
+              |> list.map(int.to_string)
+            ]
             |> string.join(" "),
           ),
         ]),
         h.p([], [
           h.text(
             "left to explore count: "
-            <> int.to_string(list.length(problem.to_explore)),
+            <> int.to_string(set.size(problem.to_explore)),
           ),
         ]),
         h.div(
@@ -493,8 +494,7 @@ pub fn viz_b(problem: Option(ProblemB)) {
         ]),
         h.p([], [
           h.text(
-            "have count: "
-            <> int.to_string(set.size(problem.have_explored)),
+            "have count: " <> int.to_string(set.size(problem.have_explored)),
           ),
         ]),
       ])
