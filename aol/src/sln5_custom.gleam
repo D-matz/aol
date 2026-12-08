@@ -51,7 +51,12 @@ pub fn update(model: Model, message: Message) {
   case message {
     UserTypedInput(input) -> {
       let model =
-        Model(..model, found: set.new() |> set.insert(0), microwaving: 0)
+        Model(
+          ..model,
+          input:,
+          found: set.new() |> set.insert(0),
+          microwaving: 0,
+        )
       case sln5.parse(input) {
         Ok(btns) ->
           Model(
