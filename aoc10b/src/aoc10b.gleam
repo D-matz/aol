@@ -1,46 +1,50 @@
+import aoc10a.{type Point, type Square, Obstructed, Path, Point, Robot}
 import gleam/bytes_tree
 import gleam/dict.{type Dict}
 import gleam/int
 import gleam/io
 import gleam/list
 import gleam/option.{type Option, None, Some}
-import gleam/string
 import gleam/set.{type Set}
+import gleam/string
+
+// first get distances for each robot->shelter (reusing part a)
+// will then make only moves that help a robot along its path
+// ^ then know (somehow) any state we get into is the shortest path to it
+//                            ^ where state is the set of all robot positions
 
 pub fn main() {
-  input
-  |> string.split("\n\n")
-  |> list.map(fn(region) {
-    region
-    |> string.split("\n")
-    |> list.index_fold(from: dict.new(), with: fn(outer_acc, row, y) {
-      row
-      |> string.to_graphemes
-      |> list.index_fold(from: outer_acc, with: fn(inner_acc, char, x) {
-        let char = case char {
-          "#" -> Obstructed
-          "." -> Path
-          "@" -> Robot
-          "S" -> Shelter
-          _ -> panic
-        }
-        inner_acc |> dict.insert(Point(x, y), char)
+  let in = input_a
+  let grid_distances = aoc10a.do_10a(in)
+  let regions =
+    in
+    |> string.split("\n\n")
+    |> list.map(fn(region) {
+      region
+      |> string.split("\n")
+      |> list.index_fold(from: dict.new(), with: fn(outer_acc, row, y) {
+        row
+        |> string.to_graphemes
+        |> list.index_fold(from: outer_acc, with: fn(inner_acc, char, x) {
+          let char = case char {
+            "#" -> Obstructed
+            "." -> Path(None)
+            "@" -> Robot
+            "S" -> Path(Some(0))
+            _ -> panic
+          }
+          inner_acc |> dict.insert(Point(x, y), char)
+        })
       })
     })
-  })
-  |> list.map(solve_robots)
-  |> count
-  |> echo
-  // well now they all move same dir at once
-  // maybe some kind of guess and check
-  // ie we have Dict(robot state, step cost)
-  // where robot state is position of all n robots
-  // we then can explore all 4 possible next states,
-  // adding them to queue iff lower than current step cost for that state
-  // trying just this pruning, ie if robot positions are same but higher distance cost -> no need to explore
+    |> list.zip(grid_distances)
+
+  regions |> list.map(solve_region)
 }
 
-fn solve_robots(grid: Dict(Point, Square)) {
+fn solve_region(idk: #(Dict(Point, Square), Dict(Point, Square))) {
+  let grid_distances = idk.1
+  let grid = idk.0
   let starting =
     grid
     |> dict.keys
@@ -49,120 +53,183 @@ fn solve_robots(grid: Dict(Point, Square)) {
   let goal =
     grid
     |> dict.keys
-    |> list.filter(fn(k) { grid |> dict.get(k) == Ok(Shelter) })
+    |> list.filter(fn(k) { grid |> dict.get(k) == Ok(Path(Some(0))) })
     |> set.from_list
-  let grid =
-    grid
-    |> dict.map_values(fn(_k, v) {
-      case v {
-        Robot | Path | Shelter -> SPath
-        Obstructed -> SObstructed
-      }
-    })
-  let starting = Robots(starting)
-  echo goal
-  let acc = dict.new() |> dict.insert(starting, 0)
-  let costs = solve(grid, acc, [starting])
-  // echo costs
-  // echo dict.size(costs)
-  // echo starting
-  // echo goal
-  // echo costs |> dict.get(Robots([Point(13, 1), Point(7, 1),Point(1, 1)]))
-  // echo costs |> dict.get(Robots([Point(14, 1), Point(8, 1),Point(1, 1)]))
-  // echo costs |> dict.get(Robots([Point(15, 1), Point(9, 1),Point(1, 1)]))
-  // echo costs |> dict.get(Robots([Point(16, 1), Point(10, 1),Point(1, 1)]))
-  // echo costs |> dict.get(Robots([Point(17, 1), Point(11, 1),Point(1, 1)]))
-  // echo costs |> dict.get(Robots([Point(17, 1), Point(11, 2),Point(1, 2)]))
-  // echo costs |> dict.get(Robots([Point(16, 1), Point(11, 2),Point(1, 2)]))
-  // echo costs |> dict.get(Robots([Point(15, 1), Point(11, 2),Point(1, 2)]))
-  // echo costs |> dict.get(Robots([Point(13, 5), Point(11, 5),Point(1, 5)]))
-  // echo costs |> dict.get(Robots(goal))
-  // echo costs |> dict.get(Robots([Point(17, 5), Point(11, 5), Point(5, 5)]))
-  let assert Ok(cost) = costs |> dict.get(Robots(goal))
-  cost
+  echo #(starting, goal)
+  // let grid =
+  //   grid
+  //   |> dict.map_values(fn(_k, v) {
+  //     case v {
+  //       Robot | Path(_) -> SPath
+  //       Obstructed -> SObstructed
+  //     }
+  //   })
+  // let acc = dict.new() |> dict.insert(starting, 0)
+  echo solve(starting, goal, 0, grid_distances)
 }
 
+fn solve(
+  // acc: Dict(Set(Point), Int),
+  explore explore: Set(Point),
+  goal goal: Set(Point),
+  steps steps: Int,
+  grid_distances grid_distances: Dict(Point, Square),
+) {
+  case explore == goal {
+    True -> steps
+    False -> {
+      let steps = steps + 1
+      let next_pts = [
+        Point(0, 1),
+        Point(0, -1),
+        Point(1, 0),
+        Point(-1, 0),
+      ]
+      |> list.map(fn(move) {
+        set.map(explore, fn(curr_pt) {
+          let new_pt = Point(curr_pt.x + move.x, curr_pt.y + move.y)
+          // because edges blocked by obstrcuted should always have a point
+          let assert Ok(move_to) = grid_distances |> dict.get(new_pt)
+          //echo #(move, curr_pt, new_pt, move_to)
+          case move_to {
+            Obstructed -> curr_pt
+            Path(_) -> new_pt
+            Robot -> new_pt
+          }
+        })
+      })
+      |> list.sort(fn(new_pt_a, new_pt_b) {
+        let dist_a =
+          set.fold(from: 0, over: new_pt_a, with: fn(acc, pt) {
+            let assert Ok(Path(Some(dist))) = grid_distances |> dict.get(pt)
+            acc + dist
+          })
+        let dist_b =
+          set.fold(from: 0, over: new_pt_b, with: fn(acc, pt) {
+            let assert Ok(Path(Some(dist))) = grid_distances |> dict.get(pt)
+            acc + dist
+          })
+        int.compare(dist_a, dist_b)
+      })
+      let assert Ok(next_pt) = list.first(next_pts)
+      solve(explore: next_pt, goal:, steps:, grid_distances:)
+    }
+  }
+}
+
+// fn solve_robots(grid: Dict(Point, Square)) {
+//   let starting =
+//     grid
+//     |> dict.keys
+//     |> list.filter(fn(k) { grid |> dict.get(k) == Ok(Robot) })
+//     |> set.from_list
+//   let goal =
+//     grid
+//     |> dict.keys
+//     |> list.filter(fn(k) { grid |> dict.get(k) == Ok(Shelter) })
+//     |> set.from_list
+//   let grid =
+//     grid
+//     |> dict.map_values(fn(_k, v) {
+//       case v {
+//         Robot | Path | Shelter -> SPath
+//         Obstructed -> SObstructed
+//       }
+//     })
+//   let starting = Robots(starting)
+//   echo goal
+//   let acc = dict.new() |> dict.insert(starting, 0)
+//   let costs = solve(grid, acc, [starting])
+//   // echo costs
+//   // echo dict.size(costs)
+//   // echo starting
+//   // echo goal
+//   // echo costs |> dict.get(Robots([Point(13, 1), Point(7, 1),Point(1, 1)]))
+//   // echo costs |> dict.get(Robots([Point(14, 1), Point(8, 1),Point(1, 1)]))
+//   // echo costs |> dict.get(Robots([Point(15, 1), Point(9, 1),Point(1, 1)]))
+//   // echo costs |> dict.get(Robots([Point(16, 1), Point(10, 1),Point(1, 1)]))
+//   // echo costs |> dict.get(Robots([Point(17, 1), Point(11, 1),Point(1, 1)]))
+//   // echo costs |> dict.get(Robots([Point(17, 1), Point(11, 2),Point(1, 2)]))
+//   // echo costs |> dict.get(Robots([Point(16, 1), Point(11, 2),Point(1, 2)]))
+//   // echo costs |> dict.get(Robots([Point(15, 1), Point(11, 2),Point(1, 2)]))
+//   // echo costs |> dict.get(Robots([Point(13, 5), Point(11, 5),Point(1, 5)]))
+//   // echo costs |> dict.get(Robots(goal))
+//   // echo costs |> dict.get(Robots([Point(17, 5), Point(11, 5), Point(5, 5)]))
+//   let assert Ok(cost) = costs |> dict.get(Robots(goal))
+//   cost
+// }
+//
 type Simpler {
   SPath
   SObstructed
 }
 
-type Robots {
-  Robots(at: Set(Point))
-}
-
-fn solve(
-  base_grid: Dict(Point, Simpler),
-  costs: Dict(Robots, Int),
-  explore: List(Robots),
-) -> Dict(Robots, Int) {
-  case explore {
-    [] -> costs
-    [first_explore, ..rest_explore] -> {
-      let assert Ok(curr_cost) = costs |> dict.get(first_explore)
-      let try_adjs =
-        [
-          Point(0, 1),
-          Point(0, -1),
-          Point(1, 0),
-          Point(-1, 0),
-        ]
-        |> list.map(fn(move) {
-          Robots(
-            at: set.map(first_explore.at, fn(curr_pt) {
-              let new_pt = Point(curr_pt.x + move.x, curr_pt.y + move.y)
-              // because edges blocked by obstrcuted should always have a point
-              let assert Ok(move_to) = base_grid |> dict.get(new_pt)
-              //echo #(move, curr_pt, new_pt, move_to)
-              case move_to {
-                SPath -> new_pt
-                SObstructed -> curr_pt
-              }
-            }),
-          )
-        })
-      let #(costs, explore) =
-        list.fold(
-          from: #(costs, rest_explore),
-          over: try_adjs,
-          with: fn(acc, adj) {
-            let worth_exploring = case acc.0 |> dict.get(adj) {
-              Error(_) -> True
-              Ok(adj_have_cost) -> curr_cost + 1 < adj_have_cost
-            }
-            //echo #(adj, worth_exploring)
-            case worth_exploring {
-              False -> acc
-              True -> {
-                let new_grid = acc.0 |> dict.insert(adj, curr_cost + 1)
-                let new_explore = [adj, ..acc.1] |> list.sort(fn(a,b){
-                  let assert Ok(c1) = new_grid |> dict.get(a)
-                  let assert Ok(c2) = new_grid |> dict.get(b)
-                  int.compare(c1, c2)
-                })
-                #(new_grid, new_explore)
-              }
-            }
-          },
-        )
-      solve(base_grid, costs, explore)
-    }
-  }
-}
+//
+// type Robots {
+//   Robots(at: Set(Point))
+// }
+//
+// fn solve(
+//   base_grid: Dict(Point, Simpler),
+//   costs: Dict(Robots, Int),
+//   explore: List(Robots),
+// ) -> Dict(Robots, Int) {
+//   case explore {
+//     [] -> costs
+//     [first_explore, ..rest_explore] -> {
+//       let assert Ok(curr_cost) = costs |> dict.get(first_explore)
+//       let try_adjs =
+//         [
+//           Point(0, 1),
+//           Point(0, -1),
+//           Point(1, 0),
+//           Point(-1, 0),
+//         ]
+//         |> list.map(fn(move) {
+//           Robots(
+//             at: set.map(first_explore.at, fn(curr_pt) {
+//               let new_pt = Point(curr_pt.x + move.x, curr_pt.y + move.y)
+//               // because edges blocked by obstrcuted should always have a point
+//               let assert Ok(move_to) = base_grid |> dict.get(new_pt)
+//               //echo #(move, curr_pt, new_pt, move_to)
+//               case move_to {
+//                 SPath -> new_pt
+//                 SObstructed -> curr_pt
+//               }
+//             }),
+//           )
+//         })
+//       let #(costs, explore) =
+//         list.fold(
+//           from: #(costs, rest_explore),
+//           over: try_adjs,
+//           with: fn(acc, adj) {
+//             let worth_exploring = case acc.0 |> dict.get(adj) {
+//               Error(_) -> True
+//               Ok(adj_have_cost) -> curr_cost + 1 < adj_have_cost
+//             }
+//             //echo #(adj, worth_exploring)
+//             case worth_exploring {
+//               False -> acc
+//               True -> {
+//                 let new_grid = acc.0 |> dict.insert(adj, curr_cost + 1)
+//                 let new_explore = [adj, ..acc.1] |> list.sort(fn(a,b){
+//                   let assert Ok(c1) = new_grid |> dict.get(a)
+//                   let assert Ok(c2) = new_grid |> dict.get(b)
+//                   int.compare(c1, c2)
+//                 })
+//                 #(new_grid, new_explore)
+//               }
+//             }
+//           },
+//         )
+//       solve(base_grid, costs, explore)
+//     }
+//   }
+// }
 
 fn count(values) {
   list.fold(from: 1, over: values, with: fn(acc, v) { acc * v })
-}
-
-type Square {
-  Obstructed
-  Path
-  Robot
-  Shelter
-}
-
-type Point {
-  Point(x: Int, y: Int)
 }
 
 const input_a =

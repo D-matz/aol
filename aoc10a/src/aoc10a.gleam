@@ -7,7 +7,14 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 
 pub fn main() {
-  input
+  do_10a(input)
+  |> list.map(solve_robots)
+  |> count
+  |> echo
+}
+
+pub fn do_10a(in){
+  in
   |> string.split("\n\n")
   |> list.map(fn(region) {
     region
@@ -27,17 +34,10 @@ pub fn main() {
       })
     })
   })
-  |> list.map(solve_robots)
-  |> count
-  |> echo
 }
 
 fn solve_robots(grid: Dict(Point, Square)) {
-  let starting =
-    grid
-    |> dict.keys
-    |> list.filter(fn(k) { grid |> dict.get(k) == Ok(Path(Some(0))) })
-  let solved = solve(grid, starting)
+  let solved = solve_a(grid)
   dict.fold(from: 0, over: grid, with: fn(acc, xy, square) {
     case square {
       Robot -> {
@@ -47,6 +47,14 @@ fn solve_robots(grid: Dict(Point, Square)) {
       _ -> acc
     }
   })
+}
+
+fn solve_a(grid: Dict(Point, Square)) -> Dict(Point, Square) {
+  let starting =
+    grid
+    |> dict.keys
+    |> list.filter(fn(k) { grid |> dict.get(k) == Ok(Path(Some(0))) })
+  solve(grid, starting)
 }
 
 fn solve(grid: Dict(Point, Square), explore: List(Point)) {
@@ -99,13 +107,13 @@ fn count(values) {
   list.fold(from: 1, over: values, with: fn(acc, v) { acc * v })
 }
 
-type Square {
+pub type Square {
   Obstructed
   Path(Option(Int))
   Robot
 }
 
-type Point {
+pub type Point {
   Point(x: Int, y: Int)
 }
 
