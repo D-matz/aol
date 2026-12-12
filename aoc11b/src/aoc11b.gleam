@@ -1,3 +1,4 @@
+import gleam/erlang/process
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -6,50 +7,224 @@ import gleam/set
 import gleam/string
 
 pub fn main() {
+  // acc = 3937 - acc
+  // 2389,2390,2393 + 2380,2383,2384
+  // acc = 4773 - acc if acc > 2385
+  // 2380,2383,2384
+  // acc = acc + 1 if acc > 2380
+  // 2380,2381,2384,2385
+  // acc = 4765 - acc if acc < 2382
+  // 2384,2385
+  // acc = acc + -1 if acc < 2384
+  // 2384,2385
+  // acc = 4769 - acc if acc < 2385
+  // 2385
+  // acc = acc + -359
+  // 2026
+
+  // #([2026], Line(None, Add(719)))
+  // #([1307], Line(None, SubtractFrom(2962)))
+  // #([1655], Line(Some(Condition(Lt, 1655)), Add(1)))
+  // #([1654, 1655], Line(Some(Condition(Gt, 1655)), Add(-2)))
+  // #([1654, 1655, 1656, 1657], Line(None, Add(634)))
+  // #([1020, 1021, 1022, 1023], Line(None, SubtractFrom(1368)))
+  // #([345, 346, 347, 348], Line(None, Add(-187)))
+  // #([532, 533, 534, 535], Line(None, SubtractFrom(1918)))
+  // #([1383, 1384, 1385, 1386], Line(Some(Condition(Gt, 1386)), SubtractFrom(2773)))
+  // see kind of doubles here - because 2773 - 1390 = 1383, 2773 - 1387 = 1386, so 1387,1388,1389,1390 also valid range to get to previous
+  // #([1383, 1384, 1385, 1386, 1387, 1388, 1389, 1390], Line(None, Add(-80)))
+  // #([1463, 1464, 1465, 1466, 1467, 1468, 1469, 1470], Line(Some(Condition(Gt, 1470)), SubtractFrom(2941)))
+
+  // ok so goal 1655, instruction acc + 1 if acc < 1655, can be
+  // acc = 1655 -> 1655
+  // acc = 1654 -> 1654 + 1 = 1655
+  //
+  // I mean if it is an instruction without condition, easily just map [n numbers] -> [n numbers, each + x]
+  // if there is condition, can be 2 ways to get to eg 1655 there
+  // can also be only 1 way or 0 depending on condition
+  // 
+  // so there are too many nums to store all in set
+  // need to instead keep track of min,max ranges
+  // 
+  // then if no condition, obviously just map + whatever on each min/max
+  // if there is condition?
+  // a) if condition says < goal num or > goal num then preexisting acc at that value works
+  // b) if (add or subtract) (goal - curr or curr - goal) allowed by condition, then that works as well
+  // 
+  // so then say [1383, 1384, 1385, 1386], Line(Some(Condition(Gt, 1386)), SubtractFrom(2773)))
+  //
+  // well anything <= 1386 you can get just from that starting acc
+  // this could be between min/max too eg if it was Condition(Gt, 1384)
+  // so ok anything in the range but outside acc condition, that is one (potentially empty) range
+  // 
+  // the other range from the actual operation
+  // 2773 minus acc has to become 1383 -> ok 1390
+  // and 2773 - acc = 1836 -> acc = 1387
+  // so now range from 1387 to 1390
+  // 
+  // ok cool. now we have some ranges, each a min/max, they overlap or maybe be empty, need to go over ranges and clean up before next loop
+
   let parsed =
     input_b |> string.split("\n") |> list.map(parse_line) |> list.reverse
   // well at each spot we know what can work, so pretty clearly need to go reverse
-  list.fold(
-    from: set.new() |> set.insert(2026),
-    over: parsed,
-    with: fn(outer_acc, line) {
-      //outer_acc |> set.to_list |> echo
-      echo set.size(outer_acc)
-      set.fold(from: set.new(), over: outer_acc, with: fn(inner_acc, goal_num) {
-        // whatever input num this line would probably turn into this goal num, insert that in possible nums at this step
-        // input could be a) input num -> line operation -> goal num
-        let op_input_would_be = case line.op {
-          Add(num:) -> goal_num - num
-          SubtractFrom(num:) -> num - goal_num
-        }
-        let use_op_input = case line.condition {
-          None -> True
-          Some(condition) ->
-            int.compare(op_input_would_be, condition.vs) == condition.compare
-        }
-        let inner_acc = case use_op_input {
-          True -> inner_acc |> set.insert(op_input_would_be)
-          False -> inner_acc
-        }
-        // input could also be b) directly the goal num if it falls outside condition and skips operation
-        let use_goalnum_input = case line.condition {
-          None -> False
-          Some(condition) ->
-            int.compare(goal_num, condition.vs) != condition.compare
-        }
-        case use_goalnum_input {
-          False -> inner_acc
-          True -> inner_acc |> set.insert(goal_num)
-        }
-      })
-    },
-  )
-  |> set.size
+  list.fold(from: [Range(2026, 2026)], over: parsed, with: fn(outer_acc, line) {
+    // echo #(count_ranges(outer_acc), outer_acc, line)
+    // process.sleep(100)
+    // echo list.length(outer_acc)
+    echo #(count_ranges(outer_acc))
+    case count_ranges(outer_acc) {
+      781_656_186 -> {
+        echo "a\na\na\na\na\na\na\na\n"
+        echo #(line, outer_acc)
+      }
+      _ -> #(line, outer_acc)
+    }
+    case line.condition {
+      None ->
+        list.map(outer_acc, fn(old_range) { op_to_range(old_range, line.op) })
+      Some(condition) ->
+        list.fold(from: [], over: outer_acc, with: fn(inner_acc, old_range) {
+          // echo "hello"
+          // echo old_range
+          // so here say acc has to be < 123
+          // if range was [100, 200] now should be [100, 122]
+          // if range was [100, 120] now still [100, 120]
+          // if range was [300, 400] now [300, 122] (empty)
+          // point is new max is min of old max and value acc must be less than 
+
+          let range_already_acc_no_operation = case condition.compare {
+            order.Lt ->
+              Range(
+                min: int.max(old_range.min, condition.vs),
+                max: old_range.max,
+              )
+            order.Gt ->
+              Range(
+                min: old_range.min,
+                max: int.min(old_range.max, condition.vs),
+              )
+            order.Eq -> panic
+          }
+          // echo #(
+          //   "range_already_acc_no_operation",
+          //   range_already_acc_no_operation,
+          // )
+
+          let inner_acc = case
+            range_already_acc_no_operation.max
+            < range_already_acc_no_operation.min
+          {
+            True -> inner_acc
+            False -> [range_already_acc_no_operation, ..inner_acc]
+          }
+
+          // this potential previous acc uses operation
+          // as opposed to before where we need range to be banned by condition,
+          // now we need previous range allowed by condition
+          let range_using_op = old_range |> op_to_range(line.op)
+          let range_using_op = case condition.compare {
+            order.Lt ->
+              Range(
+                min: range_using_op.min,
+                max: int.min(range_using_op.max, condition.vs - 1),
+              )
+            order.Gt ->
+              Range(
+                min: int.max(range_using_op.min, condition.vs + 1),
+                max: range_using_op.max,
+              )
+            // should prolly be custom type without eq
+            order.Eq -> panic
+          }
+          // echo #("range_using_op", range_using_op)
+          // echo #(
+          //   "range_using_op",
+          //   range_using_op,
+          //   "range_already_acc_no_operation",
+          //   range_already_acc_no_operation,
+          // )
+          case range_using_op.max < range_using_op.min {
+            True -> inner_acc
+            False -> [range_using_op, ..inner_acc]
+          }
+        })
+        |> cleanup_overlaps
+    }
+  })
+  // |> echo
+  |> count_ranges
   |> echo
   // |> set.to_list
   // |> echo
   // |> list.length
   // |> echo
+}
+
+fn count_ranges(ranges: List(Range)) {
+  list.fold(from: 0, over: ranges, with: fn(acc, range) {
+    acc + 1 + range.max - range.min
+  })
+}
+
+fn cleanup_overlaps(ranges: List(Range)) -> List(Range) {
+  let ranges =
+    ranges
+    |> list.sort(fn(range_a, range_b) { int.compare(range_a.min, range_b.min) })
+  // |> echo
+
+  // range_a min is lower than range_b min, so if range_a max overlaps with range_b then combine them
+  // ie can combine range_a with every other range until other.min > range_a.max
+  // echo "ok??"
+  combine([], ranges)
+  // echo combine([], ranges)
+}
+
+fn combine(acc: List(Range), uncombined: List(Range)) -> List(Range) {
+  // echo #("combine start", acc, uncombined)
+  case uncombined {
+    [] -> acc
+    [first, ..] -> {
+      let #(combined, rest) =
+        above_loop(uncombined, Range(first.min, first.max))
+      let acc = [combined, ..acc]
+      combine(acc, rest)
+    }
+  }
+}
+
+fn above_loop(
+  check uncombined: List(Range),
+  combined acc: Range,
+) -> #(Range, List(Range)) {
+  //echo #("check", uncombined)
+  case uncombined {
+    [] -> #(acc, uncombined)
+    [maybe_overlap, ..rest] -> {
+      // echo #(maybe_overlap, acc, maybe_overlap.min <= acc.max)
+      // echo #("remaining:", rest)
+      // the -1 not strictly necessary but we can combine [2,5] with [6,12] so why not
+      case maybe_overlap.min - 1 <= acc.max {
+        // these are separate ranges, none after will combine either (because sorted by min)
+        False -> #(acc, uncombined)
+        // the old max overlapped with this range's min, so combine them
+        True -> {
+          // echo #("above loop recurse, acc", acc, "maybe_overlap", maybe_overlap)
+          above_loop(check: rest, combined: Range(acc.min, maybe_overlap.max))
+        }
+      }
+    }
+  }
+}
+
+fn op_to_range(old_range: Range, op: Operation) {
+  case op {
+    Add(num:) -> Range(old_range.min - num, old_range.max - num)
+    SubtractFrom(num:) -> Range(num - old_range.max, num - old_range.min)
+  }
+}
+
+type Range {
+  Range(min: Int, max: Int)
 }
 
 type Line {
