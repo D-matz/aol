@@ -1,8 +1,89 @@
 import gleam/dict.{type Dict}
+import gleam/int
 import gleam/io
 import gleam/list
 import gleam/string
 import simplifile
+
+// each room, in terms of edges, may only have one or two entrance/exit points connected
+// so when putting expanded rooms together, only need to consider that entrance/exit
+// becomes a graph of ok, (x1,y1) -[some dist]-> (x2,y2), standard graph exploration now with fewer points
+// how exactly does that entrance/exit work?
+// well when you explore point (x1,y1) it goes to (x2,y2)
+// that second point (x2,y2) may or may not be bordering other points (x3,y3) (x4,y4)
+// it might actually be true, depending on input, that each block only has one path between two adj blocks
+// but whatever, not assuming that
+// point is when you explore an entrance, you check a number of exits
+//  if checking exit borders an adj entrance, add that (+ distance between + 1) to explore queue
+//
+// the non recursive case of mundane room you could maybe write to use same approach
+// and just say each empty . square has path to every other square (with path dist 0)
+//
+// so the only tricky part is figuring out which entrance/exit line up
+// they need to be adjacent obviously
+// so need to keep track of x,y and look for x off by one xor y off by one
+
+type Grid {
+  // entrance -> the exits it can go to
+  Grid(entrances: Dict(Point, List(Path)))
+}
+
+type Path {
+  Path(exit: Point, distance: Int)
+}
+
+type Exploring {
+  Exploring(costs: Dict(Point, Int), to_explore: List(Point))
+}
+
+fn explore(grid: Grid, have: Exploring) {
+  case have.to_explore {
+    [] -> have.costs
+    [curr_explore, ..rest_explore] -> {
+      let assert Ok(curr_cost) = have.costs |> dict.get(curr_explore)
+      let adjs = [Point(1, 0), Point(-1, 0), Point(0, 1), Point(0, 1)]
+      let from = Exploring(costs: have.costs, to_explore: rest_explore)
+      let new =
+        list.fold(from:, over: adjs, with: fn(outer_acc, adj) {
+          let try_adj =
+            Point(x: adj.x + curr_explore.x, y: adj.y + curr_explore.y)
+          // this tries the 4 adj spots for this exit,
+          // but only tries if they have entrance next to this exit
+          case grid.entrances |> dict.get(try_adj) {
+            Error(_) -> outer_acc
+            Ok(paths) -> {
+              list.fold(from: outer_acc, over: paths, with: fn(inner_acc, path) {
+                let new_cost = curr_cost + path.distance + 1
+                let need_insert = case inner_acc.costs |> dict.get(path.exit) {
+                  Ok(old_cost) -> new_cost < old_cost
+                  Error(_) -> True
+                }
+                case need_insert {
+                  False -> inner_acc
+                  True -> {
+                    let costs =
+                      inner_acc.costs |> dict.insert(path.exit, new_cost)
+                    let to_explore = [path.exit, ..inner_acc.to_explore]
+                    Exploring(costs:, to_explore:)
+                  }
+                }
+              })
+            }
+          }
+        })
+      explore(grid, new)
+    }
+  }
+}
+
+fn explore_grid_sides(grid: Grid) {
+  let max_xy =
+    dict.fold(from: Point(0, 0), over: grid.entrances, with: fn(acc, k, _v) {
+      let x = int.max(k.x, acc.x)
+      let y = int.max(k.y, acc.y)
+      Point(x:, y:)
+    })
+}
 
 pub fn main() {
   let assert Ok(in) = simplifile.read("input.txt")
