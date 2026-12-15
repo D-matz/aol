@@ -1,4 +1,5 @@
 import gleam/dict.{type Dict}
+import gleam/float
 import gleam/int
 import gleam/io
 import gleam/list
@@ -22,6 +23,14 @@ import simplifile
 // so the only tricky part is figuring out which entrance/exit line up
 // they need to be adjacent obviously
 // so need to keep track of x,y and look for x off by one xor y off by one
+//
+// ok so it goes, we have previous grids which are room name -> entrance to exits
+// need to create that again
+// so for each room, expand new room out of previous grids, then explore sides of new room
+// -> recurse
+//
+// btw the problem input may only have entrance/exit in middle of each side
+// but sank time into general sln at this point anyways whatever
 
 type Grid {
   // entrance -> the exits it can go to
@@ -76,11 +85,56 @@ fn explore(grid: Grid, have: Exploring) {
   }
 }
 
+// give all the entrance -> exits for this room
+// ie how you could go from any side to side
+fn explore_grid_sides(grid grid: Grid, square_side_len square_side_len: Int) {
+  let explored =
+    int.range(
+      from: 0,
+      to: square_side_len,
+      with: dict.new(),
+      run: fn(outer_acc, n) {
+        let start_from = [
+          Point(0, n),
+          Point(square_side_len, n),
+          Point(n, 0),
+          Point(n, square_side_len),
+        ]
+        list.fold(
+          from: outer_acc,
+          over: start_from,
+          with: fn(inner_acc, start_from) {
+            let start_exploring =
+              Exploring(dict.new() |> dict.insert(start_from, 0), [start_from])
+            // get all costs starting from this point
+            // and keep costs to points on sides of square
+            let explored =
+              explore(grid, start_exploring)
+              |> dict.delete(start_from)
+              |> dict.filter(keeping: fn(point, _cost) {
+                point.x == 0
+                || point.x == square_side_len
+                || point.y == 0
+                || point.y == square_side_len
+              })
+              // explored gives costs to each point but we only care about paths to outside of square
+              |> dict.to_list
+              |> list.map(fn(path) { Path(exit: path.0, distance: path.1) })
+
+            inner_acc
+            |> dict.insert(start_from, explored)
+          },
+        )
+      },
+    )
+  Grid(explored)
+}
+
 fn expand_grid(
-  grid: Recursive,
-  previous_grids: Dict(String, Grid),
-  square_side_len: Int,
-  expanded_side_len: Int,
+  grid grid: Recursive,
+  previous_grids previous_grids: Dict(String, Grid),
+  square_side_len square_side_len: Int,
+  expanded_side_len expanded_side_len: Int,
 ) {
   let new_all_paths =
     int.range(
@@ -125,33 +179,41 @@ fn expand_grid(
         )
       },
     )
-  Grid(new_all_paths)
+  explore_grid_sides(Grid(new_all_paths), square_side_len)
 }
 
 fn expand_grids_n(
-  previous_grids: Dict(String, Grid),
-  iteration: Int,
-  square_side_len: Int,
-  expanded_side_len: Int,
+  recursive_rooms recursive_rooms: Dict(String, Recursive),
+  // previous = rooms one size below this iteration
+  previous_grids previous_grids: Dict(String, Grid),
+  iteration iteration: Int,
+  square_side_len square_side_len: Int,
+  expanded_side_len expanded_side_len: Int,
 ) {
   case iteration {
     0 -> previous_grids
     _ -> {
       let iteration = iteration - 1
       let expanded_side_len = expanded_side_len * square_side_len
-      let grids = todo
+      let new_rooms =
+        recursive_rooms
+        |> dict.map_values(with: fn(_room_name, room_square) {
+          expand_grid(
+            grid: room_square,
+            previous_grids:,
+            square_side_len:,
+            expanded_side_len:,
+          )
+        })
+      expand_grids_n(
+        recursive_rooms:,
+        previous_grids: new_rooms,
+        iteration:,
+        square_side_len:,
+        expanded_side_len:,
+      )
     }
   }
-}
-
-fn explore_grid_sides(grid: Grid) {
-  let max_xy =
-    dict.fold(from: Point(0, 0), over: grid.entrances, with: fn(acc, k, _v) {
-      let x = int.max(k.x, acc.x)
-      let y = int.max(k.y, acc.y)
-      Point(x:, y:)
-    })
-  let move_side_to_side = todo
 }
 
 pub fn main() {
@@ -178,7 +240,107 @@ pub fn main() {
         |> Recursive
       acc |> dict.insert(name, Room(mundane:, recursive:))
     })
-  todo
+
+  let assert Ok(first) = rooms |> dict.to_list |> list.first
+
+  let assert Ok(square_side_len) =
+    first.1.mundane.grid
+    |> dict.to_list
+    |> list.sort(fn(a, b) { int.compare(b.0.x, a.0.x) })
+    |> list.first
+  let square_side_len = square_side_len.0.x + 1
+
+  // first previous grid is just mundane grids
+  // we reuse normal explore fn but say previous in this case goes from any side to any side with dist 0
+  //
+  // room name -> Grid
+  // where grid in turn is Dict(Point -> Path)
+  // and Path is distance, entrance, and exits
+  let mundane_previous: Dict(String, Grid) =
+    rooms
+    |> dict.fold(from: dict.new(), with: fn(rooms_acc, room_name, room) {
+      let fake_previous =
+        room.mundane.grid
+        |> dict.fold(
+          from: dict.new(),
+          with: fn(single_room_acc, mundane_xy, mundane_val) {
+            case mundane_val {
+              Wall -> single_room_acc
+              Empty -> {
+                let adj = [Point(0, 1), Point(0, -1), Point(1, 0), Point(-1, 0)]
+                let point_paths =
+                  list.fold(
+                    from: [],
+                    over: adj,
+                    with: fn(point_paths_acc, try_adj) {
+                      let try_adj =
+                        Point(
+                          mundane_xy.x + try_adj.x,
+                          mundane_xy.y + try_adj.y,
+                        )
+                      case room.mundane.grid |> dict.get(try_adj) {
+                        Ok(Empty) -> [
+                          Path(exit: try_adj, distance: 0),
+                          ..point_paths_acc
+                        ]
+                        _ -> point_paths_acc
+                      }
+                    },
+                  )
+                case point_paths {
+                  [] -> single_room_acc
+                  _ -> single_room_acc |> dict.insert(mundane_xy, point_paths)
+                }
+              }
+            }
+          },
+        )
+      let fake_previous = Grid(fake_previous)
+      let paths = explore_grid_sides(fake_previous, square_side_len)
+      rooms_acc |> dict.insert(room_name, paths)
+    })
+
+  let recursive_rooms =
+    rooms
+    |> dict.map_values(fn(_name, room) { room.recursive })
+
+  let iteration = 8
+  let assert Ok(right_side) =
+    int.power(square_side_len, int.to_float(iteration))
+  let right_side = float.round(right_side)
+  let expanded_8 =
+    expand_grids_n(
+      recursive_rooms:,
+      previous_grids: mundane_previous,
+      iteration:,
+      square_side_len:,
+      expanded_side_len: square_side_len,
+    )
+  echo expanded_8 |> min_left_to_right(right_side)
+}
+
+fn min_left_to_right(rooms: Dict(String, Grid), to_x: Int) {
+  let assert Ok(t) = rooms |> dict.get("T")
+  dict.fold(
+    from: Error(Nil),
+    over: t.entrances,
+    with: fn(outer_acc, point, paths) {
+      case point.x {
+        0 ->
+          list.fold(from: outer_acc, over: paths, with: fn(inner_acc, path) {
+            case path.exit.x == to_x {
+              False -> inner_acc
+              True ->
+                case inner_acc {
+                  Error(_) -> Ok(path.distance)
+                  Ok(old_distance) -> Ok(int.min(old_distance, path.distance))
+                }
+            }
+          })
+        _ -> outer_acc
+      }
+    },
+  )
 }
 
 fn parse_grid(lines, point_fn) {
