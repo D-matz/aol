@@ -76,6 +76,74 @@ fn explore(grid: Grid, have: Exploring) {
   }
 }
 
+fn expand_grid(
+  grid: Recursive,
+  previous_grids: Dict(String, Grid),
+  square_side_len: Int,
+  expanded_side_len: Int,
+) {
+  let new_all_paths =
+    int.range(
+      from: 0,
+      to: square_side_len,
+      with: dict.new(),
+      run: fn(outer_acc, x) {
+        int.range(
+          from: 0,
+          to: square_side_len,
+          with: outer_acc,
+          run: fn(inner_acc, y) {
+            let expanded_start_x = {
+              x * expanded_side_len
+            }
+            let expanded_start_y = {
+              y * expanded_side_len
+            }
+            let assert Ok(square_name) = grid.grid |> dict.get(Point(x, y))
+            let assert Ok(paths) = previous_grids |> dict.get(square_name)
+            dict.fold(
+              from: inner_acc,
+              over: paths.entrances,
+              with: fn(all_paths, entrance_xy, path_to) {
+                let enter_x = expanded_start_x + entrance_xy.x
+                let enter_y = expanded_start_y + entrance_xy.y
+                let enter = Point(x: enter_x, y: enter_y)
+                let exits =
+                  path_to
+                  |> list.map(fn(to) {
+                    let exit =
+                      Point(
+                        expanded_start_x + to.exit.x,
+                        expanded_start_y + to.exit.y,
+                      )
+                    Path(exit:, distance: to.distance)
+                  })
+                all_paths |> dict.insert(enter, exits)
+              },
+            )
+          },
+        )
+      },
+    )
+  Grid(new_all_paths)
+}
+
+fn expand_grids_n(
+  previous_grids: Dict(String, Grid),
+  iteration: Int,
+  square_side_len: Int,
+  expanded_side_len: Int,
+) {
+  case iteration {
+    0 -> previous_grids
+    _ -> {
+      let iteration = iteration - 1
+      let expanded_side_len = expanded_side_len * square_side_len
+      let grids = todo
+    }
+  }
+}
+
 fn explore_grid_sides(grid: Grid) {
   let max_xy =
     dict.fold(from: Point(0, 0), over: grid.entrances, with: fn(acc, k, _v) {
@@ -83,6 +151,7 @@ fn explore_grid_sides(grid: Grid) {
       let y = int.max(k.y, acc.y)
       Point(x:, y:)
     })
+  let move_side_to_side = todo
 }
 
 pub fn main() {
