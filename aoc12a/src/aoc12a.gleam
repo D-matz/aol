@@ -114,12 +114,14 @@ fn explore_grid_sides(grid grid: Grid, next_side_len next_side_len: Int) {
           True -> {
             let start_from = entrance
             //
-            let start_exploring = Exploring(dict.new() |> dict.insert(start_from, 0), [])
-            let start_exploring = list.fold(from: start_exploring, over: paths, with: fn(acc, path){
-              let costs = acc.costs |> dict.insert(path.exit, path.distance)
-              let to_explore = [path.exit, ..acc.to_explore]
-              Exploring(costs:, to_explore:)
-            })
+            let start_exploring =
+              Exploring(dict.new() |> dict.insert(start_from, 0), [])
+            let start_exploring =
+              list.fold(from: start_exploring, over: paths, with: fn(acc, path) {
+                let costs = acc.costs |> dict.insert(path.exit, path.distance)
+                let to_explore = [path.exit, ..acc.to_explore]
+                Exploring(costs:, to_explore:)
+              })
             // get all costs starting from this point
             // and keep costs to points on sides of square
             let explored =
@@ -135,7 +137,10 @@ fn explore_grid_sides(grid grid: Grid, next_side_len next_side_len: Int) {
               |> dict.to_list
               |> list.map(fn(path) { Path(exit: path.0, distance: path.1) })
             // echo #("start from", start_from, "found", explored)
-            sides_start_acc |> dict.insert(start_from, explored)
+            case explored {
+              [] -> sides_start_acc
+              _ -> sides_start_acc |> dict.insert(start_from, explored)
+            }
           }
         }
       },
@@ -202,7 +207,14 @@ fn expand_grids_n(
       let new_rooms =
         recursive_rooms
         |> dict.map_values(with: fn(room_name, room_square) {
-          // echo #(iteration, room_name)
+          let assert Ok(prev) = previous_grids |> dict.get(room_name)
+          echo #(
+            iteration,
+            room_name,
+            dict.size(prev.entrances),
+            prev.entrances
+              |> dict.fold(from: 0, with: fn(acc, k, v) { acc + list.length(v) }),
+          )
           let expanded =
             expand_grid(
               grid: room_square,
@@ -229,7 +241,7 @@ fn expand_grids_n(
 }
 
 pub fn main() {
-  let assert Ok(in) = simplifile.read("input.txt")
+  let assert Ok(in) = simplifile.read("input_b.txt")
   let rooms =
     in
     |> string.split("\n\n\n")
