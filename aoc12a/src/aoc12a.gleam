@@ -61,7 +61,9 @@ fn explore(grid: Grid, have: Exploring) {
           case grid.entrances |> dict.get(try_adj) {
             Error(_) -> outer_acc
             Ok(paths) -> {
+              // echo "have adj a"
               list.fold(from: outer_acc, over: paths, with: fn(inner_acc, path) {
+                // echo "have adj b"
                 let new_cost = curr_cost + path.distance + 1
                 let need_insert = case inner_acc.costs |> dict.get(path.exit) {
                   Ok(old_cost) -> new_cost < old_cost
@@ -87,24 +89,37 @@ fn explore(grid: Grid, have: Exploring) {
 
 // give all the entrance -> exits for this room
 // ie how you could go from any side to side
-fn explore_grid_sides(grid grid: Grid, square_side_len square_side_len: Int) {
+fn explore_grid_sides(grid grid: Grid, next_side_len next_side_len: Int) {
+  // echo next_side_len
+  // grid.entrances
+  // |> dict.to_list
+  // |> list.map(fn(a) {
+  //   "(" <> a.0.x |> int.to_string <> ", " <> a.0.y |> int.to_string <> ")"
+  // })
+  // |> string.join(" ")
+  // |> io.println
   // looking at path entrances and starting at ones on sides
   let explored =
     dict.fold(
       from: dict.new(),
       over: grid.entrances,
-      with: fn(sides_start_acc, entrance, _paths) {
+      with: fn(sides_start_acc, entrance, paths) {
         case
           entrance.x == 0
-          || entrance.x == square_side_len - 1
+          || entrance.x == next_side_len - 1
           || entrance.y == 0
-          || entrance.y == square_side_len - 1
+          || entrance.y == next_side_len - 1
         {
           False -> sides_start_acc
           True -> {
             let start_from = entrance
-            let start_exploring =
-              Exploring(dict.new() |> dict.insert(start_from, 0), [start_from])
+            //
+            let start_exploring = Exploring(dict.new() |> dict.insert(start_from, 0), [])
+            let start_exploring = list.fold(from: start_exploring, over: paths, with: fn(acc, path){
+              let costs = acc.costs |> dict.insert(path.exit, path.distance)
+              let to_explore = [path.exit, ..acc.to_explore]
+              Exploring(costs:, to_explore:)
+            })
             // get all costs starting from this point
             // and keep costs to points on sides of square
             let explored =
@@ -112,9 +127,9 @@ fn explore_grid_sides(grid grid: Grid, square_side_len square_side_len: Int) {
               |> dict.delete(start_from)
               |> dict.filter(keeping: fn(point, _cost) {
                 point.x == 0
-                || point.x == square_side_len - 1
+                || point.x == next_side_len - 1
                 || point.y == 0
-                || point.y == square_side_len - 1
+                || point.y == next_side_len - 1
               })
               // explored gives costs to each point but we only care about paths to outside of square
               |> dict.to_list
@@ -164,7 +179,10 @@ fn expand_grid(
         )
       },
     )
-  echo explore_grid_sides(Grid(new_all_paths), square_side_len)
+  // echo new_all_paths |> dict.filter(keeping: fn(_k, v){
+  //   v != []
+  // })
+  explore_grid_sides(Grid(new_all_paths), expanded_side_len * square_side_len)
 }
 
 fn expand_grids_n(
@@ -184,7 +202,7 @@ fn expand_grids_n(
       let new_rooms =
         recursive_rooms
         |> dict.map_values(with: fn(room_name, room_square) {
-          echo #(iteration, room_name)
+          // echo #(iteration, room_name)
           let expanded =
             expand_grid(
               grid: room_square,
@@ -192,9 +210,11 @@ fn expand_grids_n(
               square_side_len:,
               expanded_side_len:,
             )
-          // echo expanded.entrances |> dict.filter(keeping: fn(_k, v){
-          //   v != []
-          // })
+          // echo #(
+          //   room_name,
+          //   expanded.entrances
+          //     |> dict.filter(keeping: fn(_k, v) { v != [] }),
+          // )
           expanded
         })
       expand_grids_n(
@@ -269,7 +289,7 @@ pub fn main() {
       //    echo #(room_name, fake_previous)
       let fake_previous = Grid(fake_previous)
       let paths = explore_grid_sides(fake_previous, square_side_len)
-      //      echo #(room_name, paths.entrances |> dict.filter(fn(k, v) { v != [] }))
+      // echo #(room_name, paths.entrances |> dict.filter(fn(k, v) { v != [] }))
       rooms_acc |> dict.insert(room_name, paths)
     })
 
@@ -277,10 +297,10 @@ pub fn main() {
     rooms
     |> dict.map_values(fn(_name, room) { room.recursive })
 
-  let iteration = 1
+  let iteration = 9
   let assert Ok(right_side) =
-    int.power(square_side_len, int.to_float(iteration))
-  let right_side = float.round(right_side)
+    int.power(square_side_len, int.to_float(iteration + 1))
+  let right_side = float.round(right_side) - 1
   let expanded_8 =
     expand_grids_n(
       recursive_rooms:,
