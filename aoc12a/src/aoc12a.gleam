@@ -135,49 +135,36 @@ fn expand_grid(
   expanded_side_len expanded_side_len: Int,
 ) {
   let new_all_paths =
-    int.range(
-      from: 0,
-      to: square_side_len,
-      with: dict.new(),
-      run: fn(outer_acc, x) {
-        int.range(
-          from: 0,
-          to: square_side_len,
-          with: outer_acc,
-          run: fn(inner_acc, y) {
-            let expanded_start_x = {
-              x * expanded_side_len
-            }
-            let expanded_start_y = {
-              y * expanded_side_len
-            }
-            let assert Ok(square_name) = grid.grid |> dict.get(Point(x, y))
-            let assert Ok(paths) = previous_grids |> dict.get(square_name)
-            dict.fold(
-              from: inner_acc,
-              over: paths.entrances,
-              with: fn(all_paths, entrance_xy, path_to) {
-                let enter_x = expanded_start_x + entrance_xy.x
-                let enter_y = expanded_start_y + entrance_xy.y
-                let enter = Point(x: enter_x, y: enter_y)
-                let exits =
-                  path_to
-                  |> list.map(fn(to) {
-                    let exit =
-                      Point(
-                        expanded_start_x + to.exit.x,
-                        expanded_start_y + to.exit.y,
-                      )
-                    Path(exit:, distance: to.distance)
-                  })
-                all_paths |> dict.insert(enter, exits)
-              },
-            )
+    dict.fold(
+      over: grid.grid,
+      from: dict.new(),
+      with: fn(overall_grid_acc, square_xy, square_name) {
+        let expanded_start_x = square_xy.x * expanded_side_len
+        let expanded_start_y = square_xy.y * expanded_side_len
+        let assert Ok(paths) = previous_grids |> dict.get(square_name)
+        dict.fold(
+          from: overall_grid_acc,
+          over: paths.entrances,
+          with: fn(all_paths, entrance_xy, path_to) {
+            let enter_x = expanded_start_x + entrance_xy.x
+            let enter_y = expanded_start_y + entrance_xy.y
+            let enter = Point(x: enter_x, y: enter_y)
+            let exits =
+              path_to
+              |> list.map(fn(to) {
+                let exit =
+                  Point(
+                    expanded_start_x + to.exit.x,
+                    expanded_start_y + to.exit.y,
+                  )
+                Path(exit:, distance: to.distance)
+              })
+            all_paths |> dict.insert(enter, exits)
           },
         )
       },
     )
-  explore_grid_sides(Grid(new_all_paths), square_side_len)
+  echo explore_grid_sides(Grid(new_all_paths), square_side_len)
 }
 
 fn expand_grids_n(
@@ -300,14 +287,8 @@ pub fn main() {
       previous_grids: mundane_previous,
       iteration:,
       square_side_len:,
-      expanded_side_len: square_side_len,
+      expanded_side_len: 1,
     )
-  expanded_8
-  |> dict.map_values(with: fn(k, v) {
-    echo k
-    v.entrances
-    |> dict.map_values(with: fn(a, b) { echo #(a.x, a.y, b) })
-  })
   echo expanded_8 |> min_left_to_right(right_side)
 }
 
